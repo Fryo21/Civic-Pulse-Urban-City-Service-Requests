@@ -2,8 +2,12 @@
 name: Azure OIDC Authentication Test
 
 on:
-  workflow_dispatch:
-
+  push:
+    branches:
+      - development
+    paths:
+      - '.github/workflows/AuthenticationTest.yml'
+      
 permissions:
   id-token: write
   contents: read
@@ -11,7 +15,7 @@ permissions:
 jobs:
   authentication-test:
     runs-on: ubuntu-latest
-    environment: production
+    environment: development
 
     steps:
       - name: Authenticate with Azure
