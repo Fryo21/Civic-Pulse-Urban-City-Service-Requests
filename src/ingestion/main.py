@@ -1,116 +1,154 @@
-from .extract import check_month_available, get_police_force, get_neighborhoods, create_polygon, get_neighbourhood_boundaries, get_crime_data
-from .az_storage import  blob_exists, upload_blob_data, on_injection_completion, check_container_client
+
+import json
+
+from .extract import get_crime_data
+from .registry import get_force_registry
 from .config import logger
 
+from .sql_connection import (
+    get_stored_boundaries,
+    get_completed_neighbourhoods,
+    save_checkpoint
+)
 
-def run_ingestion(search_force, year, month):
+from .az_storage import (
+    upload_blob_data,
+    on_injection_completion,
+    check_container_client,
+    get_neighbourhood_blob
+)
+
+
+def run_ingestion(force_id, year, month):
     """
-    Run the monthly crime data ingestion pipeline.
-
-    Checks data availability and prevents duplicate ingestion before
-    extracting crime data and uploading it to the Bronze layer.
-
-    Inputs:
-        YEAR (str): Year of crime data to ingest.
-        MONTH (str): Month of crime data to ingest.
-        SEARCH_FORCE (str): Police force to retrieve data for.
-
-    Returns:
-        dict: Status and ingestion metadata.
+    Extract monthly crime data for a police force,
+    persist records to Bronze and maintain SQL checkpoints.
     """
+
+    year = f"{int(year):04d}"
+    month = f"{int(month):02d}"
+
+    configured_forces = {
+        force["force_id"] for force in get_force_registry()
+    }
+
+    if force_id not in configured_forces:
+        raise ValueError(f"Unsupported force: {force_id}")
 
     check_container_client()
-    
-    police_force = get_police_force(search_force)
 
-
-    if police_force is None:
-
-        message = "Police force could not be retrieved."
-
-        logger.error(message)
-
-        return {"status": "failed", "reason": message}
-
-    
-    if not check_month_available(year, month):
-
-        message = f"No crime data available for {year}-{month}"
-
-        logger.error(message)
-
-        return {"status": "skipped", "reason": message}
-
-
-    if blob_exists(police_force, year, month):
-
-        message = f"Crime data for {year}-{month} already exists in Bronze."
-
-        logger.error(message)
-        
-        return {
-            "status": "bronze_exists",
-            "force_name": search_force,
-            "force_id": police_force,
-            "year": year,
-            "month": month
-        }
-
-
-    logger.info("Starting ingestion...")
-
-    total_records = 0
-
-    neighbourhood_ids = get_neighborhoods(police_force)
-
-
-    if not neighbourhood_ids:
-        message = "No neighbourhoods retrieved."
-
-        logger.error(message)
-
-        return {"status": "failed", "reason": message}
-
-
-    boundaries = get_neighbourhood_boundaries(police_force, neighbourhood_ids)
-
+    boundaries = get_stored_boundaries(force_id)
+    completed_neighbourhoods = get_completed_neighbourhoods(
+        force_id, year, month
+    )
 
     if not boundaries:
+        raise RuntimeError(f"No boundaries available for {force_id}")
 
-        message = "No neighbourhood boundaries retrieved."
-
-        logger.error(message)
-        
-        return {"status": "failed", "reason": message}
-    
+    total_records = 0
+    skipped_neighbourhoods = 0
+    successful_neighbourhoods = 0
+    failed_neighbourhoods = []
 
     for neighbourhood in boundaries:
 
         neighbourhood_id = neighbourhood["neighbourhood_id"]
+        polygon = neighbourhood["polygon"]
 
-        polygon = create_polygon(neighbourhood["boundary"])
+        try:
 
-        crime_data = get_crime_data(year, month, polygon)
+            blob = get_neighbourhood_blob(
+                force_id, neighbourhood_id, year, month
+            )
 
-        if not crime_data:
+            blob_available = blob.exists()
 
-            logger.info(f"No crime data on the {year}-{month} for neighbourhood: {neighbourhood_id}")
-            continue
+            # Skip previously completed neighbourhoods.
+            if neighbourhood_id in completed_neighbourhoods and blob_available:
 
-        total_records += len(crime_data)
-        upload_blob_data(police_force, neighbourhood_id, crime_data, year=year, month=month)
+                skipped_neighbourhoods += 1
 
+                logger.info(
+                    f"Skipping {force_id}/{neighbourhood_id}"
+                )
 
-    on_injection_completion(police_force, year, month)
+                continue
+
+            crime_data = None
+
+            # Recover existing data if the checkpoint was not saved.
+            if blob_available:
+
+                try:
+                    existing_data = json.loads(
+                        blob.download_blob().readall()
+                    )
+
+                    if isinstance(existing_data, list):
+                        crime_data = existing_data
+
+                except (ValueError, UnicodeError):
+                    logger.warning(
+                        f"Invalid existing blob: {neighbourhood_id}"
+                    )
+
+            # Extract and upload only when required.
+            if crime_data is None:
+
+                crime_data = get_crime_data(year, month, polygon)
+
+                if crime_data is None:
+                    raise RuntimeError("Crime extraction failed")
+
+                upload_blob_data(
+                    force_id,
+                    neighbourhood_id,
+                    crime_data,
+                    year=year,
+                    month=month
+                )
+
+            # Record successful extraction.
+            save_checkpoint(
+                force_id,
+                neighbourhood_id,
+                year,
+                month,
+                status="completed",
+                records_ingested=len(crime_data)
+            )
+
+            total_records += len(crime_data)
+            successful_neighbourhoods += 1
+
+        except Exception:
+
+            failed_neighbourhoods.append(neighbourhood_id)
+
+            logger.exception(
+                f"Ingestion failed: {force_id}/{neighbourhood_id}"
+            )
+
+            save_checkpoint(
+                force_id,
+                neighbourhood_id,
+                year,
+                month,
+                status="failed"
+            )
+
+    # Mark the force as completed only when all neighbourhoods succeed.
+    if not failed_neighbourhoods:
+        on_injection_completion(force_id, year, month)
 
     return {
-            "status": "success", 
-            "force_name": search_force,
-            "force_id": police_force,
-            "year": year, 
-            "month": month, 
-            "records_ingested": total_records
-            }
-
-
-
+        "status": "failed" if failed_neighbourhoods else "success",
+        "force_id": force_id,
+        "year": year,
+        "month": month,
+        "total_neighbourhoods": len(boundaries),
+        "successful_neighbourhoods": successful_neighbourhoods,
+        "skipped_neighbourhoods": skipped_neighbourhoods,
+        "failed_neighbourhoods": failed_neighbourhoods,
+        "records_ingested": total_records
+    }
