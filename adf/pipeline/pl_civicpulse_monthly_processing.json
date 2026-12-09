@@ -46,6 +46,62 @@
 						"value": "@contains(\n    createArray('Completed', 'Failed', 'Terminated', 'Canceled'),\n    variables('ingestion_status')\n)",
 						"type": "Expression"
 					},
+					"activities": [
+						{
+							"name": "Wait_before_status_check",
+							"type": "Wait",
+							"dependsOn": [],
+							"userProperties": [],
+							"typeProperties": {
+								"waitTimeInSeconds": 60
+							}
+						},
+						{
+							"name": "Web_check_ingestion_status",
+							"type": "WebActivity",
+							"dependsOn": [
+								{
+									"activity": "Wait_before_status_check",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.01:00:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": true,
+								"secureInput": true
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"method": "GET",
+								"url": "@activity('af_extract_crime').output.statusQueryGetUri"
+							}
+						},
+						{
+							"name": "Set_injestion_status",
+							"type": "SetVariable",
+							"dependsOn": [
+								{
+									"activity": "Web_check_ingestion_status",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"variableName": "ingestion_status",
+								"value": "@activity('web_check_ingestion_status').output.runtimeStatus"
+							}
+						}
+					],
 					"timeout": "0.06:00:00"
 				}
 			}

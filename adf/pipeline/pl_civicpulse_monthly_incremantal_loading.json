@@ -89,7 +89,31 @@
 					"expression": {
 						"value": "@lessOrEquals(\n    ticks(variables('target_month')),\n    ticks(activity('web_latest_crime_month').output.date)\n)",
 						"type": "Expression"
-					}
+					},
+					"ifTrueActivities": [
+						{
+							"name": "execute_monthly_processing",
+							"type": "ExecutePipeline",
+							"dependsOn": [],
+							"policy": {
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"pipeline": {
+									"referenceName": "pl_civicpulse_monthly_processing",
+									"type": "PipelineReference"
+								},
+								"waitOnCompletion": true,
+								"parameters": {
+									"reporting_month": {
+										"value": "@variables('ingestion_status')",
+										"type": "Expression"
+									}
+								}
+							}
+						}
+					]
 				}
 			}
 		],
