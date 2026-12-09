@@ -1,9 +1,64 @@
 {
 	"name": "pl_civicpulse_monthly_processing",
 	"properties": {
-		"variables": {
+		"activities": [
+			{
+				"name": "af_extract_crime",
+				"type": "AzureFunctionActivity",
+				"state": "Active",
+				"onInactiveMarkAs": "Succeeded",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.01:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": true,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"functionName": "ingest-crime",
+					"body": "@concat(\n    '{\"year\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),\n    '\",\"month\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'MM'),\n    '\"}'\n)",
+					"headers": {
+						"Content-Type": "application/json"
+					},
+					"method": "POST"
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_af_civicpulse",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "Until_extraction_finished",
+				"type": "Until",
+				"dependsOn": [
+					{
+						"activity": "af_extract_crime",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@contains(\n    createArray('Completed', 'Failed', 'Terminated', 'Canceled'),\n    variables('ingestion_status')\n)",
+						"type": "Expression"
+					},
+					"timeout": "0.06:00:00"
+				}
+			}
+		],
+		"parameters": {
 			"reporting_month": {
-				"type": "String"
+				"type": "string"
+			}
+		},
+		"variables": {
+			"ingestion_status": {
+				"type": "String",
+				"defaultValue": "pending"
 			}
 		},
 		"annotations": []
