@@ -1,0 +1,14 @@
+{
+	"name": "ls_azureSQL_civicpulse",
+	"properties": {
+		"annotations": [],
+		"type": "AzureSqlDatabase",
+		"typeProperties": {
+			"server": "civicpulsesql.database.windows.net",
+			"database": "free-sql-db-0573850",
+			"encrypt": "mandatory",
+			"trustServerCertificate": false,
+			"authenticationType": "SystemAssignedManagedIdentity"
+		}
+	}
+}
