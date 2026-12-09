@@ -1,0 +1,11 @@
+{
+	"name": "ls_blobstorage_civicpulse",
+	"properties": {
+		"annotations": [],
+		"type": "AzureBlobStorage",
+		"typeProperties": {
+			"serviceEndpoint": "https://stcivicpulseproject.blob.core.windows.net/",
+			"accountKind": "StorageV2"
+		}
+	}
+}
