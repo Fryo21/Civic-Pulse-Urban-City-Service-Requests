@@ -1,0 +1,11 @@
+{
+	"name": "pl_civicpulse_monthly_processing",
+	"properties": {
+		"variables": {
+			"reporting_month": {
+				"type": "String"
+			}
+		},
+		"annotations": []
+	}
+}
