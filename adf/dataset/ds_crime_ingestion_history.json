@@ -1,0 +1,35 @@
+{
+	"name": "ds_crime_ingestion_history",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_azureSQL_civicpulse",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "reporting_month",
+				"type": "date"
+			},
+			{
+				"name": "status",
+				"type": "varchar"
+			},
+			{
+				"name": "started_at",
+				"type": "datetime2",
+				"scale": 7
+			},
+			{
+				"name": "completed_at",
+				"type": "datetime2",
+				"scale": 7
+			}
+		],
+		"typeProperties": {
+			"schema": "dbo",
+			"table": "crime_ingestion_history"
+		}
+	}
+}
