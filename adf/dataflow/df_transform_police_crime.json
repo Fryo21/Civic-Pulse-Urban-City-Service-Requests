@@ -19,11 +19,7 @@
 						"referenceName": "ds_silver_police_crime",
 						"type": "DatasetReference"
 					},
-					"name": "silverpolicecrimeparquet",
-					"rejectedDataLinkedService": {
-						"referenceName": "ds_adf_silverlondon",
-						"type": "LinkedServiceReference"
-					}
+					"name": "silverpolicecrimeparquet"
 				}
 			],
 			"transformations": [

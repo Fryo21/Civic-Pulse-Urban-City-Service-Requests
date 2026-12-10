@@ -1,10 +1,6 @@
 {
 	"name": "ds_silver_police_crime",
 	"properties": {
-		"linkedServiceName": {
-			"referenceName": "ds_adf_silverlondon",
-			"type": "LinkedServiceReference"
-		},
 		"parameters": {
 			"p_force": {
 				"type": "string"
