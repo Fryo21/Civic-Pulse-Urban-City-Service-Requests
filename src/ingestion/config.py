@@ -10,6 +10,8 @@ STORAGE_ACCOUNT_NAME = os.getenv("STORAGE_ACCOUNT_NAME")
 BRONZE_CONTAINER_NAME = os.getenv("BRONZE_CONTAINER_NAME")
 QUARANTINE_CONTAINER_NAME = os.getenv("QUARANTINE_CONTAINER_NAME")
 
+REFERENCE_CONTAINER_NAME = os.getenv("REFERENCE_CONTAINER_NAME", "reference")
+
 ACCOUNT_URL = f"https://{STORAGE_ACCOUNT_NAME}.blob.core.windows.net"
 
 # Police API
@@ -27,13 +29,17 @@ URL_CRIME_STREET_DATE = os.getenv("URL_CRIME_STREET_DATE")
 # Database
 DATABASE_URL = os.getenv("DATABASE_URL")
 
+
+APP_ENV = os.getenv("APP_ENV", "development")
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+
 # Configure Logging
 logging.basicConfig(
-    format = "%(asctime)s - %(levelname)s - %(message)s",
-    level = logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    level=getattr(logging, LOG_LEVEL.upper(), logging.INFO)
 )
 
-logging.getLogger("urllib3").setLevel(logging.WARNING)
-
 logger = logging.getLogger(__name__)
-
+logger.setLevel(
+    getattr(logging, LOG_LEVEL.upper(), logging.INFO)
+)

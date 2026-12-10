@@ -1,111 +1,92 @@
+
 import json
+
+from azure.identity import ManagedIdentityCredential
+from azure.storage.blob import BlobServiceClient, ContentSettings
+from azure.core.exceptions import ResourceExistsError
+
 from .config import logger, BRONZE_CONTAINER_NAME, ACCOUNT_URL
-from azure.identity import DefaultAzureCredential
-from azure.storage.blob import BlobServiceClient
 
 
-credential = DefaultAzureCredential()
+credential = ManagedIdentityCredential()
 
-blob_service_client = BlobServiceClient(ACCOUNT_URL, credential=credential)
+blob_service_client = BlobServiceClient(
+    ACCOUNT_URL, credential=credential
+)
 
-container_client = blob_service_client.get_container_client(BRONZE_CONTAINER_NAME)
-
+container_client = blob_service_client.get_container_client(
+    BRONZE_CONTAINER_NAME
+)
 
 
 def check_container_client():
-    """
-    Get the Azure Bronze container.
-
-    Uses the existing container if available, otherwise creates it.
-
-    Returns:
-        ContainerClient: Client connected to the Bronze container.
-    """
 
     if not container_client.exists():
 
-        container_client.create_container()
+        try:
+            container_client.create_container()
+            logger.info(f"Created container: {BRONZE_CONTAINER_NAME}")
 
-        logger.info(f"Created Container: {BRONZE_CONTAINER_NAME}")
+        except ResourceExistsError:
+            pass
 
-    else:
-
-        logger.info(f"Using existing container: {BRONZE_CONTAINER_NAME}")
-
+    return container_client
 
 
-def blob_exists(policeforce, year, month):
-    """
-    Check if crime data for a year and month already exists in Bronze.
+def get_neighbourhood_blob(force_id, neighbourhood_id, year, month):
 
-    Args:
-        year (str): Crime data year, e.g. "2025".
-        month (str): Crime data month, e.g. "02".
+    blob_name = (
+        f"police-force/{force_id}/{year}/{month}/"
+        f"{neighbourhood_id}.json"
+    )
 
-    Returns:
-        bool: True if the blob exists, otherwise False.
-    """
-    
-    upload_completion = (f"police-force/{policeforce}/{year}/{month}/_MARK_SUCCESS")
-    
-    blob_client = container_client.get_blob_client(upload_completion)
-    
-    if blob_client.exists():
-
-        logger.warning(f"Crime data already exists for {policeforce}-{year}-{month}. Avoiding data redundancy.")
-    
-        return True
-
-    else:
-
-        logger.info(f"Crime data for {year}-{month} does not exist")
-
-        return False
-
-    
+    return container_client.get_blob_client(blob_name)
 
 
 def upload_blob_data(policeforce, neighbourhood_id, data, year, month):
-    """
-    Upload crime data as JSON to the Bronze layer.
 
-    Args:
-        policeforce (str): Name of police force
-        data (list): Crime records to upload.
-        year (str): Crime data year, e.g. "2025".
-        month (str): Crime data month, e.g. "02".
+    if not isinstance(data, list):
+        raise ValueError("Crime data must be a list")
 
-    Returns:
-        None
-    """
+    blob_client = get_neighbourhood_blob(
+        policeforce, neighbourhood_id, year, month
+    )
 
-    blob_name = f"police-force/{policeforce}/{year}/{month}/{neighbourhood_id}.json"
+    blob_client.upload_blob(
+        json.dumps(data, separators=(",", ":")),
+        overwrite=True,
+        content_settings=ContentSettings(
+            content_type="application/json"
+        )
+    )
 
-    blob_client = container_client.get_blob_client(blob_name)
-
-    if blob_client.exists():
-        logger.info(f"{blob_name} already exists. Skipping.")
-        return
-
-    json_data = json.dumps(data)
-
-    blob_client.upload_blob(json_data, overwrite=False)
-
-    logger.info(f"Uploaded crime data for {policeforce}-{year}-{month} to Bronze Layer.")
-
+    logger.info(f"Uploaded: {blob_client.blob_name}")
 
 
 def on_injection_completion(policeforce, year, month):
 
-    success_blob = (f"police-force/{policeforce}/{year}/{month}/_MARK_SUCCESS")
+    blob_name = (
+        f"police-force/{policeforce}/{year}/{month}/_MARK_SUCCESS"
+    )
 
-    blob_client = container_client.get_blob_client(success_blob)
+    blob_client = container_client.get_blob_client(blob_name)
 
-    blob_client.upload_blob("", overwrite=False)
+    blob_client.upload_blob("", overwrite=True)
 
-    logger.info(f"Ingestion marked complete for {policeforce} {year}-{month}")
+    logger.info(
+        f"Ingestion completed: {policeforce}/{year}/{month}"
+    )
+
+
+def blob_exists(policeforce, year, month):
+
+    blob_name = (
+        f"police-force/{policeforce}/{year}/{month}/_MARK_SUCCESS"
+    )
+
+    return container_client.get_blob_client(blob_name).exists()
 
 
 def get_container_client():
-    check_container_client()
-    return container_client
+
+    return check_container_client()
