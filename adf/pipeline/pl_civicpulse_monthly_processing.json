@@ -138,7 +138,10 @@
 							"dependsOn": [],
 							"userProperties": [],
 							"typeProperties": {
-								"message": "@concat(     'Crime extraction failed for reporting month ',     pipeline().parameters.reporting_month,     '. Durable Function status: ',     variables('ingestion_status') )",
+								"message": {
+									"value": "@concat(     'Crime extraction failed for reporting month ',     pipeline().parameters.reporting_month,     '. Durable Function status: ',     variables('ingestion_status') )",
+									"type": "Expression"
+								},
 								"errorCode": "CRIME_INGESTION_FAILED"
 							}
 						}
@@ -167,7 +170,10 @@
 											{
 												"name": "reporting_month",
 												"type": "String",
-												"value": "@pipeline().parameters.reporting_month",
+												"value": {
+													"value": "@pipeline().parameters.reporting_month",
+													"type": "Expression"
+												},
 												"direction": "Input"
 											}
 										],
@@ -225,6 +231,96 @@
 									"computeType": "General"
 								},
 								"traceLevel": "Fine"
+							}
+						},
+						{
+							"name": "df_silver_to_gold",
+							"type": "ExecuteDataFlow",
+							"dependsOn": [
+								{
+									"activity": "df_bronze_to_silver",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"dataflow": {
+									"referenceName": "df_crime_silver_to_gold",
+									"type": "DataFlowReference",
+									"parameters": {
+										"reporting_year": {
+											"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'yyyy')}'",
+											"type": "Expression"
+										},
+										"reporting_month": {
+											"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'MM')}'",
+											"type": "Expression"
+										}
+									},
+									"datasetParameters": {
+										"srcSilverCrime": {
+											"folder_path": "@concat(     'crime/year=',     formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),     '/month=',     formatDateTime(pipeline().parameters.reporting_month, 'MM') )"
+										}
+									}
+								},
+								"compute": {
+									"coreCount": 8,
+									"computeType": "General"
+								},
+								"traceLevel": "Fine"
+							}
+						},
+						{
+							"name": "sql_mark_month_completed",
+							"type": "Script",
+							"dependsOn": [
+								{
+									"activity": "df_silver_to_gold",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"linkedServiceName": {
+								"referenceName": "ls_azureSQL_civicpulse",
+								"type": "LinkedServiceReference"
+							},
+							"typeProperties": {
+								"scripts": [
+									{
+										"parameters": [
+											{
+												"name": "reporting_month",
+												"type": "String",
+												"value": {
+													"value": "@pipeline().parameters.reporting_month",
+													"type": "Expression"
+												},
+												"direction": "Input"
+											}
+										],
+										"type": "NonQuery",
+										"text": "UPDATE dbo.crime_ingestion_history\nSET\n    status = 'completed',\n    completed_at = SYSUTCDATETIME()\nWHERE reporting_month = CAST(@reporting_month AS DATE)\n  AND status = 'extracted';\n\nIF @@ROWCOUNT = 0\n    THROW 50001, 'Expected extracted month was not found.', 1;"
+									}
+								],
+								"scriptBlockExecutionTimeout": "02:00:00"
 							}
 						}
 					]
