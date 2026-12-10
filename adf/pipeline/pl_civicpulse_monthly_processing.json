@@ -18,7 +18,10 @@
 				"userProperties": [],
 				"typeProperties": {
 					"functionName": "ingest-crime",
-					"body": "@concat(\n    '{\"year\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),\n    '\",\"month\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'MM'),\n    '\"}'\n)",
+					"body": {
+						"value": "@concat(\n    '{\"year\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),\n    '\",\"month\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'MM'),\n    '\"}'\n)",
+						"type": "Expression"
+					},
 					"headers": {
 						"Content-Type": "application/json"
 					},
@@ -77,7 +80,10 @@
 							"userProperties": [],
 							"typeProperties": {
 								"method": "GET",
-								"url": "@activity('af_extract_crime').output.statusQueryGetUri"
+								"url": {
+									"value": "@activity('af_extract_crime').output.statusQueryGetUri",
+									"type": "Expression"
+								}
 							}
 						},
 						{
@@ -98,11 +104,130 @@
 							"userProperties": [],
 							"typeProperties": {
 								"variableName": "ingestion_status",
-								"value": "@activity('web_check_ingestion_status').output.runtimeStatus"
+								"value": {
+									"value": "@activity('web_check_ingestion_status').output.runtimeStatus",
+									"type": "Expression"
+								}
 							}
 						}
 					],
 					"timeout": "0.06:00:00"
+				}
+			},
+			{
+				"name": "If Condition1",
+				"type": "IfCondition",
+				"dependsOn": [
+					{
+						"activity": "Until_extraction_finished",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@equals(variables('ingestion_status'), 'Completed')",
+						"type": "Expression"
+					},
+					"ifFalseActivities": [
+						{
+							"name": "Fail_crime_ingestion",
+							"type": "Fail",
+							"dependsOn": [],
+							"userProperties": [],
+							"typeProperties": {
+								"message": "@concat(     'Crime extraction failed for reporting month ',     pipeline().parameters.reporting_month,     '. Durable Function status: ',     variables('ingestion_status') )",
+								"errorCode": "CRIME_INGESTION_FAILED"
+							}
+						}
+					],
+					"ifTrueActivities": [
+						{
+							"name": "sql_mark_month_extracted",
+							"type": "Script",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"linkedServiceName": {
+								"referenceName": "ls_azureSQL_civicpulse",
+								"type": "LinkedServiceReference"
+							},
+							"typeProperties": {
+								"scripts": [
+									{
+										"parameters": [
+											{
+												"name": "reporting_month",
+												"type": "String",
+												"value": "@pipeline().parameters.reporting_month",
+												"direction": "Input"
+											}
+										],
+										"type": "NonQuery",
+										"text": "MERGE dbo.crime_ingestion_history WITH (HOLDLOCK) AS target\n\nUSING (\n    SELECT CAST(@reporting_month AS DATE) AS reporting_month\n) AS source\n\nON target.reporting_month = source.reporting_month\n\nWHEN MATCHED AND target.status <> 'completed' THEN\n    UPDATE SET\n        status = 'extracted',\n        completed_at = NULL\n\nWHEN NOT MATCHED THEN\n    INSERT (\n        reporting_month,\n        status,\n        started_at\n    )\n    VALUES (\n        source.reporting_month,\n        'extracted',\n        SYSUTCDATETIME()\n    );"
+									}
+								],
+								"scriptBlockExecutionTimeout": "02:00:00"
+							}
+						},
+						{
+							"name": "df_bronze_to_silver",
+							"type": "ExecuteDataFlow",
+							"dependsOn": [
+								{
+									"activity": "sql_mark_month_extracted",
+									"dependencyConditions": [
+										"Succeeded"
+									]
+								}
+							],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"dataflow": {
+									"referenceName": "df_crime_bronze_to_silver",
+									"type": "DataFlowReference",
+									"parameters": {
+										"reporting_year": {
+											"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'yyyy')}'",
+											"type": "Expression"
+										},
+										"reporting_month": {
+											"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'MM')}'",
+											"type": "Expression"
+										}
+									},
+									"datasetParameters": {
+										"sinkSilverCrime": {
+											"folder_path": {
+												"value": "@concat(\n    'crime/year=',\n    formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),\n    '/month=',\n    formatDateTime(pipeline().parameters.reporting_month, 'MM')\n)",
+												"type": "Expression"
+											}
+										}
+									}
+								},
+								"compute": {
+									"coreCount": 8,
+									"computeType": "General"
+								},
+								"traceLevel": "Fine"
+							}
+						}
+					]
 				}
 			}
 		],

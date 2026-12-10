@@ -1,0 +1,177 @@
+{
+	"name": "df_crime_bronze_to_silver",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_bronze_police_crime_json",
+						"type": "DatasetReference"
+					},
+					"name": "srcBronzeCrime"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_police_crime_parquet",
+						"type": "DatasetReference"
+					},
+					"name": "sinkSilverCrime"
+				}
+			],
+			"transformations": [
+				{
+					"name": "deriveCrimeAttributes"
+				},
+				{
+					"name": "deriveGeography"
+				},
+				{
+					"name": "derivedRegion"
+				},
+				{
+					"name": "selectSilverColumns"
+				},
+				{
+					"name": "validateCrimeRecords"
+				},
+				{
+					"name": "deriveCrimeKey"
+				},
+				{
+					"name": "deduplicateCrimeRecords"
+				},
+				{
+					"name": "filterUniqueCrimes"
+				},
+				{
+					"name": "outputSilverSchema"
+				}
+			],
+			"scriptLines": [
+				"parameters{",
+				"     reporting_year as string,",
+				"     reporting_month as string",
+				"}",
+				"source(output(",
+				"          id as long,",
+				"          persistent_id as string,",
+				"          category as string,",
+				"          month as string,",
+				"          location_type as string,",
+				"          location as (latitude as string, longitude as string, street as (id as long, name as string))",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: true,",
+				"     ignoreNoFilesFound: false,",
+				"     rowUrlColumn: 'source_file',",
+				"     documentForm: 'arrayOfDocuments',",
+				"     wildcardPaths:[(concat('police-force/*/', $reporting_year, '/', $reporting_month, '/*.json'))]) ~> srcBronzeCrime",
+				"srcBronzeCrime derive(crime_id = id,",
+				"          crime_category = trim(category),",
+				"          reporting_month = toDate(concat(month, '-01'), 'yyyy-MM-dd'),",
+				"          latitude = toDouble(location.latitude),",
+				"          longitude = toDouble(location.longitude),",
+				"          street_id = location.street.id,",
+				"          street_name = trim(location.street.name)) ~> deriveCrimeAttributes",
+				"deriveCrimeAttributes derive(extraction_force_id = regexExtract(source_file, 'police-force/([^/]+)/', 1),",
+				"          neighbourhood_id = regexExtract(source_file, '/([^/]+)[.]json$', 1)) ~> deriveGeography",
+				"deriveGeography derive(region = \r",
+				"case(\r",
+				"    in(['metropolitan', 'city-of-london'], extraction_force_id),\r",
+				"    'London',\r",
+				"\r",
+				"    in(['hampshire', 'kent', 'surrey', 'sussex',\r",
+				"        'thames-valley'], extraction_force_id),\r",
+				"    'South East',\r",
+				"\r",
+				"    in(['avon-and-somerset', 'devon-and-cornwall',\r",
+				"        'dorset', 'gloucestershire', 'wiltshire'], extraction_force_id),\r",
+				"    'South West',\r",
+				"\r",
+				"    in(['bedfordshire', 'cambridgeshire', 'essex',\r",
+				"        'hertfordshire', 'norfolk', 'suffolk'], extraction_force_id),\r",
+				"    'East of England',\r",
+				"\r",
+				"    in(['derbyshire', 'leicestershire', 'lincolnshire',\r",
+				"        'northamptonshire', 'nottinghamshire'], extraction_force_id),\r",
+				"    'East Midlands',\r",
+				"\r",
+				"    in(['staffordshire', 'warwickshire',\r",
+				"        'west-mercia', 'west-midlands'], extraction_force_id),\r",
+				"    'West Midlands',\r",
+				"\r",
+				"    in(['cheshire', 'cumbria', 'greater-manchester',\r",
+				"        'lancashire', 'merseyside'], extraction_force_id),\r",
+				"    'North West',\r",
+				"\r",
+				"    in(['cleveland', 'durham', 'northumbria'], extraction_force_id),\r",
+				"    'North East',\r",
+				"\r",
+				"    in(['humberside', 'north-yorkshire',\r",
+				"        'south-yorkshire', 'west-yorkshire'], extraction_force_id),\r",
+				"    'Yorkshire and the Humber',\r",
+				"\r",
+				"    'Unknown'\r",
+				")\r",
+				") ~> derivedRegion",
+				"derivedRegion select(mapColumn(",
+				"          persistent_id,",
+				"          location_type,",
+				"          crime_id,",
+				"          crime_category,",
+				"          reporting_month,",
+				"          latitude,",
+				"          longitude,",
+				"          street_id,",
+				"          street_name,",
+				"          extraction_force_id,",
+				"          neighbourhood_id,",
+				"          region",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> selectSilverColumns",
+				"selectSilverColumns assert(expectTrue(coalesce(crime_id > 0, false()) || length(trim(coalesce(persistent_id, ''))) > 0, false, 'valid_crime_identity', null, 'At lease one valid crime identifier'),",
+				"     expectTrue(length(trim(coalesce(crime_category, ''))) > 0, false, 'valid_crime_category', null, 'Crime category must not be empty'),",
+				"     expectTrue(coalesce(     reporting_month == toDate(         concat($reporting_year, '-', $reporting_month, '-01'),         'yyyy-MM-dd'     ),     false() ), false, 'valid_reporting_month', null, 'Record must belong to the requested reporting month'),",
+				"     expectTrue(length(trim(coalesce(extraction_force_id, ''))) > 0 &&\r",
+				"length(trim(coalesce(neighbourhood_id, ''))) > 0, false, 'valid_geography', null, 'Force and neighbourhood idenifiers must exist'),",
+				"     expectTrue(length(trim(coalesce(region, ''))) > 0 &&\r",
+				"coalesce(region, 'Unknown') != 'Unknown', false, 'valid_region', null, 'Force must map to recognised region'),",
+				"     expectTrue((isNull(latitude) ||     (latitude >= -90 && latitude <= 90)) && (isNull(longitude) ||     (longitude >= -180 && longitude <= 180)), false, 'valid_coordinates', null, 'Cordinates must be valid when available'),",
+				"     abort: true) ~> validateCrimeRecords",
+				"validateCrimeRecords derive(crime_key = iif(     length(trim(coalesce(persistent_id, ''))) > 0,     concat('PID_', trim(persistent_id)),     concat('ID_', toString(crime_id)) )) ~> deriveCrimeKey",
+				"deriveCrimeKey window(over(reporting_month,",
+				"          crime_key),",
+				"     asc(extraction_force_id, true),",
+				"     asc(neighbourhood_id, true),",
+				"     asc(crime_id, true),",
+				"     row_number = rowNumber()) ~> deduplicateCrimeRecords",
+				"deduplicateCrimeRecords filter(row_number == 1) ~> filterUniqueCrimes",
+				"filterUniqueCrimes select(mapColumn(",
+				"          persistent_id,",
+				"          location_type,",
+				"          crime_id,",
+				"          crime_category,",
+				"          reporting_month,",
+				"          latitude,",
+				"          longitude,",
+				"          street_id,",
+				"          street_name,",
+				"          extraction_force_id,",
+				"          neighbourhood_id,",
+				"          region",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> outputSilverSchema",
+				"outputSilverSchema sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkSilverCrime"
+			]
+		}
+	}
+}

@@ -1,0 +1,25 @@
+{
+	"name": "ds_silver_police_crime_parquet",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_blobstorage_civicpulse",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"folder_path": {
+				"type": "string"
+			}
+		},
+		"annotations": [],
+		"type": "Parquet",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobStorageLocation",
+				"folderPath": "@dataset().folder_path",
+				"container": "silver"
+			},
+			"compressionCodec": "snappy"
+		},
+		"schema": []
+	}
+}
