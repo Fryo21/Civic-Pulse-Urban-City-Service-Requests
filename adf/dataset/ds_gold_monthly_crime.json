@@ -1,0 +1,65 @@
+{
+	"name": "ds_gold_monthly_crime",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_azureSQL_civicpulse",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "aggregation_key",
+				"type": "char"
+			},
+			{
+				"name": "reporting_month",
+				"type": "date"
+			},
+			{
+				"name": "crime_category",
+				"type": "varchar"
+			},
+			{
+				"name": "extraction_force_id",
+				"type": "varchar"
+			},
+			{
+				"name": "neighbourhood_id",
+				"type": "nvarchar"
+			},
+			{
+				"name": "region",
+				"type": "varchar"
+			},
+			{
+				"name": "street_id",
+				"type": "bigint",
+				"precision": 19
+			},
+			{
+				"name": "street_name",
+				"type": "nvarchar"
+			},
+			{
+				"name": "latitude",
+				"type": "float",
+				"precision": 15
+			},
+			{
+				"name": "longitude",
+				"type": "float",
+				"precision": 15
+			},
+			{
+				"name": "crime_count",
+				"type": "bigint",
+				"precision": 19
+			}
+		],
+		"typeProperties": {
+			"schema": "dbo",
+			"table": "fact_monthly_crime"
+		}
+	}
+}

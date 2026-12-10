@@ -1,0 +1,110 @@
+{
+	"name": "df_crime_silver_to_gold",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_police_crime_parquet",
+						"type": "DatasetReference"
+					},
+					"name": "srcSilverCrime"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_gold_monthly_crime",
+						"type": "DatasetReference"
+					},
+					"name": "sinkGoldCrime"
+				}
+			],
+			"transformations": [
+				{
+					"name": "aggregateMonthlyCrime"
+				},
+				{
+					"name": "deriveAggregationKey"
+				},
+				{
+					"name": "alterCrimeRows"
+				}
+			],
+			"scriptLines": [
+				"parameters{",
+				"     reporting_year as string,",
+				"     reporting_month as string",
+				"}",
+				"source(output(",
+				"          crime_id as long,",
+				"          persistent_id as string,",
+				"          crime_category as string,",
+				"          reporting_month as date,",
+				"          latitude as double,",
+				"          longitude as double,",
+				"          street_id as long,",
+				"          street_name as string,",
+				"          location_type as string,",
+				"          extraction_force_id as string,",
+				"          neighbourhood_id as string,",
+				"          region as string",
+				"     ),",
+				"     allowSchemaDrift: false,",
+				"     validateSchema: true,",
+				"     ignoreNoFilesFound: false,",
+				"     format: 'parquet') ~> srcSilverCrime",
+				"srcSilverCrime aggregate(groupBy(reporting_month,",
+				"          crime_category,",
+				"          extraction_force_id,",
+				"          neighbourhood_id,",
+				"          region,",
+				"          street_id,",
+				"          street_name,",
+				"          latitude,",
+				"          longitude),",
+				"     crime_count = count()) ~> aggregateMonthlyCrime",
+				"aggregateMonthlyCrime derive(aggragation_key = \r",
+				"sha2(\r",
+				"    256,\r",
+				"    toString(reporting_month),\r",
+				"    crime_category,\r",
+				"    extraction_force_id,\r",
+				"    neighbourhood_id,\r",
+				"    region,\r",
+				"    coalesce(toString(street_id), 'NULL'),\r",
+				"    coalesce(street_name, 'NULL'),\r",
+				"    coalesce(toString(latitude), 'NULL'),\r",
+				"    coalesce(toString(longitude), 'NULL')\r",
+				")\r",
+				") ~> deriveAggregationKey",
+				"deriveAggregationKey alterRow(upsertIf(true())) ~> alterCrimeRows",
+				"alterCrimeRows sink(allowSchemaDrift: false,",
+				"     validateSchema: false,",
+				"     input(",
+				"          aggregation_key as string,",
+				"          reporting_month as date,",
+				"          crime_category as string,",
+				"          extraction_force_id as string,",
+				"          neighbourhood_id as string,",
+				"          region as string,",
+				"          street_id as long,",
+				"          street_name as string,",
+				"          latitude as double,",
+				"          longitude as double,",
+				"          crime_count as long",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:false,",
+				"     updateable:false,",
+				"     upsertable:true,",
+				"     keys:['aggragation_key'],",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError') ~> sinkGoldCrime"
+			]
+		}
+	}
+}
