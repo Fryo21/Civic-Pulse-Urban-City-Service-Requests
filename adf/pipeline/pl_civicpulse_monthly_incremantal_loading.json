@@ -117,7 +117,7 @@
 								"waitOnCompletion": true,
 								"parameters": {
 									"reporting_month": {
-										"value": "@variables('ingestion_status')",
+										"value": "@variables('target_month')",
 										"type": "Expression"
 									}
 								}
@@ -151,7 +151,7 @@
 									{
 										"parameters": [
 											{
-												"name": "reportinh_month",
+												"name": "reporting_month",
 												"type": "String",
 												"value": {
 													"value": "@variables('target_month')",
@@ -184,7 +184,10 @@
 							"userProperties": [],
 							"typeProperties": {
 								"message": "CIVICPULSE_MONTHLY_FAILED",
-								"errorCode": "@concat(     'Civic Pulse monthly processing failed for ',     variables('target_month'),     '. Review processing pipeline activity logs.' )"
+								"errorCode": {
+									"value": "@concat(\n    'Civic Pulse monthly processing failed for ',\n    variables('target_month'),\n    '. Review processing pipeline activity logs.'\n)",
+									"type": "Expression"
+								}
 							}
 						},
 						{

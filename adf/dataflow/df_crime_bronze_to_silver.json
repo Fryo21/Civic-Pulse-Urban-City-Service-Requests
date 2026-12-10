@@ -78,8 +78,7 @@
 				"          street_name = trim(location.street.name)) ~> deriveCrimeAttributes",
 				"deriveCrimeAttributes derive(extraction_force_id = regexExtract(source_file, 'police-force/([^/]+)/', 1),",
 				"          neighbourhood_id = regexExtract(source_file, '/([^/]+)[.]json$', 1)) ~> deriveGeography",
-				"deriveGeography derive(region = \r",
-				"case(\r",
+				"deriveGeography derive(region = case(\r",
 				"    in(['metropolitan', 'city-of-london'], extraction_force_id),\r",
 				"    'London',\r",
 				"\r",
@@ -115,8 +114,7 @@
 				"    'Yorkshire and the Humber',\r",
 				"\r",
 				"    'Unknown'\r",
-				")\r",
-				") ~> derivedRegion",
+				")) ~> derivedRegion",
 				"derivedRegion select(mapColumn(",
 				"          persistent_id,",
 				"          location_type,",
@@ -169,6 +167,7 @@
 				"outputSilverSchema sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     format: 'parquet',",
+				"     truncate: true,",
 				"     skipDuplicateMapInputs: true,",
 				"     skipDuplicateMapOutputs: true) ~> sinkSilverCrime"
 			]
