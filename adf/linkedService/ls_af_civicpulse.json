@@ -6,9 +6,15 @@
 		"type": "AzureFunction",
 		"typeProperties": {
 			"functionAppUrl": "https://func-civicpulse-g8febrepftd6b5a5.uksouth-01.azurewebsites.net",
-			"authentication": "MSI",
-			"resourceId": "",
-			"encryptedCredential": "ew0KICAiVmVyc2lvbiI6ICIyMDE3LTExLTMwIiwNCiAgIlByb3RlY3Rpb25Nb2RlIjogIktleSIsDQogICJTZWNyZXRDb250ZW50VHlwZSI6ICJQbGFpbnRleHQiLA0KICAiQ3JlZGVudGlhbElkIjogIkRBVEFGQUNUT1JZQDZGRTg0Q0FBLUY5MEEtNEI5Ni04N0ZDLTZDQjVDMThGMzg3Rl9mMTVjOTE4OS04NGIyLTQyYmItYjRhNy00Nzk0OGMyMjhjZjEiDQp9"
+			"authentication": "Service principal",
+			"servicePrincipalId": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e",
+			"servicePrincipalKey": {
+				"type": "SecureString",
+				"value": "**********"
+			},
+			"tenant": "7f5676a4-175e-4063-b598-7d0129d0f621",
+			"resourceId": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e",
+			"encryptedCredential": "ew0KICAiVmVyc2lvbiI6ICIyMDE3LTExLTMwIiwNCiAgIlByb3RlY3Rpb25Nb2RlIjogIktleSIsDQogICJTZWNyZXRDb250ZW50VHlwZSI6ICJQbGFpbnRleHQiLA0KICAiQ3JlZGVudGlhbElkIjogIkRBVEFGQUNUT1JZQDZGRTg0Q0FBLUY5MEEtNEI5Ni04N0ZDLTZDQjVDMThGMzg3Rl82MWE1NDhmNy0wNTAxLTQyMzItYjBhZi0zZGMwZGY2ZjRjMTEiDQp9"
 		}
 	}
 }
