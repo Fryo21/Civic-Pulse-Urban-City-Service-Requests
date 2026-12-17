@@ -44,7 +44,8 @@ def get_connection():
                 connection.close()
             except Exception:
                 logger.warning("Could not close a partially opened connection.")
-
+       
+        logger.exception("Azure SQL connection failed")
         message = str(error).lower()
 
         if "40615" in message or "not allowed to access the server" in message:
