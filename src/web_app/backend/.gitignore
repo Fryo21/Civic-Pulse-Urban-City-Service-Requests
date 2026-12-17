@@ -1,0 +1,10 @@
+# Local backend-only configuration
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+/BACKEND_SETUP.md
+

@@ -1,0 +1,18 @@
+/* Additive styles; the original index.css and dashboard layout stay intact. */
+.product-byline { display: block; margin-top: 5px; color: #8e9caf; font-size: 12px; }
+.connection-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; border: 1px solid #223248; border-radius: 8px; background: #0c1727; color: #cbd5e1; font-size: 13px; }
+.connection-status small, .demo-label { display: block; margin-top: 4px; }
+.connection-status small { color: #8e9caf; }
+.demo-label { color: #f5c26b; margin-bottom: 5px; }
+.retry-button { padding: 7px 14px; border: 1px solid #2a3c53; border-radius: 6px; background: #101d2e; color: #e8edf5; cursor: pointer; }
+.retry-button:focus-visible { outline: 2px solid #4ea1ff; }
+.data-note { font-size: 12px; color: #8e9caf; line-height: 1.5; margin: 0 0 14px; }
+.data-status { display: grid; place-items: center; min-height: 320px; padding: 20px; color: #a8b5c6; text-align: center; font-size: 13px; }
+.data-status-compact { min-height: 0; padding: 8px; text-align: left; }
+.dashboard select:disabled, .dashboard input:disabled { opacity: .65; cursor: not-allowed; }
+.dashboard-filters-title { min-width: 0; }
+.dashboard-filters-controls label { min-width: 155px; }
+.map-panel .panel-content { height: auto; }
+.map-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px; }
+.map-toolbar .map-switch { margin-top: 0; }
+@media (max-width: 650px) { .crime-map { height: 340px; } .map-panel { min-height: 0; } .dashboard-filters-controls label { min-width: 0; } }

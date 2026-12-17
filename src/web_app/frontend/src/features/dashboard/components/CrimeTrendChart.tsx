@@ -10,7 +10,7 @@ import {
 
 interface TrendPoint {
   label: string;
-  count: number;
+  count: number | null;
 }
 
 interface CrimeTrendChartProps {
@@ -108,3 +108,4 @@ export default function CrimeTrendChart({ data }: CrimeTrendChartProps) {
     </div>
   );
 }
+

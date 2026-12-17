@@ -1,5 +1,6 @@
 fastapi==0.141.1
 uvicorn==0.52.4
-psycopg[binary]==3.3.4
-python-dotenv
+mssql-python==1.19.0
+azure-identity==1.25.3
+python-dotenv==1.2.2
 pydantic==2.13.4

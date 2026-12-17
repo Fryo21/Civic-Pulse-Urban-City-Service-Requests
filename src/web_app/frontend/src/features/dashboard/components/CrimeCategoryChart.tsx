@@ -17,6 +17,8 @@ interface CrimeCategoryChartProps {
 export default function CrimeCategoryChart({
   data,
 }: CrimeCategoryChartProps) {
+  const total = data.reduce((sum, entry) => sum + entry.count, 0);
+
   return (
     <div className="crime-category-chart">
       <ResponsiveContainer width="100%" height="100%">
@@ -73,7 +75,9 @@ export default function CrimeCategoryChart({
               color: "#ffffff",
             }}
             formatter={(value) => [
-              Number(value).toLocaleString(),
+              total > 0
+                ? `${Number(value).toLocaleString()} (${(Number(value) / total * 100).toFixed(1)}%)`
+                : Number(value).toLocaleString(),
               "Crimes",
             ]}
           />

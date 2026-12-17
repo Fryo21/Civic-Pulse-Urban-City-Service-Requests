@@ -1,16 +1,56 @@
-import os
+import logging
+from contextlib import contextmanager
 
-import psycopg
-from dotenv import load_dotenv
+from config import get_settings
+from mssql_python import connect, pooling
 
-load_dotenv()
+pooling(enabled=False)
 
+logger = logging.getLogger(__name__)
+
+
+class DatabaseUnavailable(RuntimeError):
+    """The reporting database could not be reached or queried."""
+
+
+@contextmanager
 def get_connection():
-    return psycopg.connect(
-        host=os.getenv("DB_HOST"),
-        dbname=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        port=os.getenv("DB_PORT", "5432"),
-        sslmode="require",
-    )
+    """Open one SQL connection for a read-only API operation and always close it."""
+    connection = None
+    try:
+
+        settings = get_settings()
+        credentials = {}
+
+        if settings.db_authentication in {
+            "SqlPassword",
+            "ActiveDirectoryServicePrincipal",
+        }:
+            credentials = {
+                "uid": settings.db_user,
+                "pwd": settings.db_password,
+            }
+
+        connection = connect(
+            settings.connection_string,
+            timeout=settings.db_login_timeout,
+            autocommit=True,
+            **credentials,
+        )
+        connection.timeout = settings.db_query_timeout
+    except Exception as error:
+        if connection is not None:
+            try:
+                connection.close()
+            except Exception:
+                logger.warning("Could not close a partially opened connection.")
+        logger.warning("Azure SQL connection failed: %s", type(error).__name__)
+        raise DatabaseUnavailable("Reporting database is unavailable.") from error
+
+    try:
+        yield connection
+    finally:
+        try:
+            connection.close()
+        except Exception:
+            logger.warning("Azure SQL connection cleanup failed.")

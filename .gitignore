@@ -3,51 +3,56 @@
 venv/
 __pycache__/
 *.pyc
-<<<<<<< HEAD
 .pytest_cache/
-*.log
+.coverage
+htmlcov/
 
-# Local configuration / secrets
+# Credentials and local configuration
 .env
 .env.*
 !.env.example
 local.settings.json
-.claude/
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+.vercel/
+/src/web_app/frontend/src/features/dashboard/mocks/
+
+# Web application development files
+/src/web_app/backend/tests/
+/src/web_app/backend/scripts/
+/src/web_app/backend/requirements-dev.txt
+/src/web_app/backend/sql/verify_gold.sql
+/src/web_app/frontend/tests/
 
 # Terraform
-**/.terraform/
+.terraform/
 *.tfstate
 *.tfstate.*
 *.tfplan
 tfplan
 tfstate-backup.json
-crash.log
-crash.*.log
 *.tfvars
 !*.tfvars.example
-
-# Frontend
-**/node_modules/
-**/dist/
-
-# Deployment artifacts
-release.zip
-
-# OS
-.DS_Store
-Thumbs.db
-=======
-test.log
-local.settings.json
-
-# Terraform
-**/.terraform/*
-*.tfstate
-*.tfstate.*
-crash.log
-crash.*.log
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
->>>>>>> origin/main
+
+# Logs
+*.log
+crash.log
+crash.*.log
+
+# Deployment artifacts
+release.zip
+
+# Editor and local tooling
+.claude/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
