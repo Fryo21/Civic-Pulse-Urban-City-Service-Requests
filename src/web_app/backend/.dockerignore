@@ -1,0 +1,21 @@
+# Local environment and credentials
+.env
+.env.*
+
+# Python development files
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+
+# Development and testing
+tests/
+scripts/
+sql/
+requirements-dev.txt
+
+# Git and editor metadata
+.git/
+.vscode/
