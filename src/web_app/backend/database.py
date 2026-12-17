@@ -1,5 +1,6 @@
 import logging
 from contextlib import contextmanager
+import os
 
 from config import get_settings
 from mssql_python import connect, pooling
@@ -45,21 +46,18 @@ def get_connection():
             except Exception:
                 logger.warning("Could not close a partially opened connection.")
        
-        logger.exception("Azure SQL connection failed")
-        message = str(error).lower()
+        message = str(error)
 
-        if "40615" in message or "not allowed to access the server" in message:
-            reason = "Azure SQL firewall blocked the connection"
-        elif "40613" in message:
-            reason = "Azure SQL database is resuming"
-        elif "18456" in message or "login failed" in message:
-            reason = "Authentication failed"
-        elif "timeout" in message:
-            reason = "Connection timed out"
-        else:
-            reason = "Unclassified database connection error"
+        # Redact the configured client secret before logging.
+        secret = os.getenv("DB_PASSWORD")
+        if secret:
+            message = message.replace(secret, "[REDACTED]")
 
-        logger.warning("Azure SQL connection failed: %s", reason)
+        logger.warning(
+            "Azure SQL connection failed [%s]: %s",
+            type(error).__name__,
+            message,
+        )
         raise DatabaseUnavailable("Reporting database is unavailable.") from error
 
     try:
