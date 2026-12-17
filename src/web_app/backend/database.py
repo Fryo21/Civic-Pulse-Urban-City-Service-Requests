@@ -44,7 +44,21 @@ def get_connection():
                 connection.close()
             except Exception:
                 logger.warning("Could not close a partially opened connection.")
-        logger.warning("Azure SQL connection failed: %s", type(error).__name__)
+
+        message = str(error).lower()
+
+        if "40615" in message or "not allowed to access the server" in message:
+            reason = "Azure SQL firewall blocked the connection"
+        elif "40613" in message:
+            reason = "Azure SQL database is resuming"
+        elif "18456" in message or "login failed" in message:
+            reason = "Authentication failed"
+        elif "timeout" in message:
+            reason = "Connection timed out"
+        else:
+            reason = "Unclassified database connection error"
+
+        logger.warning("Azure SQL connection failed: %s", reason)
         raise DatabaseUnavailable("Reporting database is unavailable.") from error
 
     try:
