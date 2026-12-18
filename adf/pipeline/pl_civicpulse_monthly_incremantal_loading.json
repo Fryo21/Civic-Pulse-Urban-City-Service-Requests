@@ -8,8 +8,8 @@
 				"dependsOn": [],
 				"policy": {
 					"timeout": "0.5:00:00",
-					"retry": 0,
-					"retryIntervalInSeconds": 30,
+					"retry": 2,
+					"retryIntervalInSeconds": 60,
 					"secureOutput": false,
 					"secureInput": false
 				},
@@ -42,7 +42,7 @@
 				"policy": {
 					"timeout": "0.5:00:00",
 					"retry": 2,
-					"retryIntervalInSeconds": 30,
+					"retryIntervalInSeconds": 60,
 					"secureOutput": false,
 					"secureInput": false
 				},
@@ -93,6 +93,23 @@
 						"value": "@lessOrEquals(\n    ticks(variables('target_month')),\n    ticks(activity('web_latest_crime_month').output.date)\n)",
 						"type": "Expression"
 					},
+					"ifFalseActivities": [
+						{
+							"name": "Set_data_up_to_date",
+							"description": "Reports that all currently available reporting months have been processed.",
+							"type": "SetVariable",
+							"dependsOn": [],
+							"policy": {
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"variableName": "pipeline_status",
+								"value": "@concat(\n    'Data is up to date. Last completed month: ',\n    activity('Lookup_last_completed_month').output.firstRow.last_completed_month,\n    '. Latest available month: ',\n    activity('Web_latest_crime_month').output.date,\n    '. No ingestion required.'\n)"
+							}
+						}
+					],
 					"ifTrueActivities": [
 						{
 							"name": "execute_monthly_processing",
@@ -195,9 +212,9 @@
 							"type": "Script",
 							"dependsOn": [],
 							"policy": {
-								"timeout": "0.12:00:00",
-								"retry": 0,
-								"retryIntervalInSeconds": 30,
+								"timeout": "0.00:10:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 60,
 								"secureOutput": false,
 								"secureInput": false
 							},
@@ -239,6 +256,9 @@
 			"ingestion_status": {
 				"type": "String",
 				"defaultValue": "pending"
+			},
+			"pipeline_status": {
+				"type": "String"
 			}
 		},
 		"annotations": []

@@ -9,7 +9,7 @@
 				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [],
 				"policy": {
-					"timeout": "0.01:00:00",
+					"timeout": "0.00:10:00",
 					"retry": 0,
 					"retryIntervalInSeconds": 30,
 					"secureOutput": true,
@@ -46,7 +46,7 @@
 				"userProperties": [],
 				"typeProperties": {
 					"expression": {
-						"value": "@contains(\n    createArray('Completed', 'Failed', 'Terminated', 'Canceled'),\n    variables('ingestion_status')\n)",
+						"value": "@contains(\n    createArray(\n        'Completed',\n        'Failed',\n        'Terminated',\n        'Canceled',\n        'PollingFailed'\n    ),\n    variables('ingestion_status')\n)",
 						"type": "Expression"
 					},
 					"activities": [
@@ -71,9 +71,9 @@
 								}
 							],
 							"policy": {
-								"timeout": "0.01:00:00",
+								"timeout": "0.00:10:00",
 								"retry": 2,
-								"retryIntervalInSeconds": 30,
+								"retryIntervalInSeconds": 60,
 								"secureOutput": true,
 								"secureInput": true
 							},
@@ -108,6 +108,27 @@
 									"value": "@activity('web_check_ingestion_status').output.runtimeStatus",
 									"type": "Expression"
 								}
+							}
+						},
+						{
+							"name": "Set_polling_failed",
+							"type": "SetVariable",
+							"dependsOn": [
+								{
+									"activity": "Web_check_ingestion_status",
+									"dependencyConditions": [
+										"Failed"
+									]
+								}
+							],
+							"policy": {
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"variableName": "ingestion_status",
+								"value": "PollingFailed"
 							}
 						}
 					],
@@ -196,9 +217,9 @@
 								}
 							],
 							"policy": {
-								"timeout": "0.12:00:00",
-								"retry": 0,
-								"retryIntervalInSeconds": 30,
+								"timeout": "0.04:00:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 60,
 								"secureOutput": false,
 								"secureInput": false
 							},
@@ -245,9 +266,9 @@
 								}
 							],
 							"policy": {
-								"timeout": "0.12:00:00",
-								"retry": 0,
-								"retryIntervalInSeconds": 30,
+								"timeout": "0.04:00:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 60,
 								"secureOutput": false,
 								"secureInput": false
 							},
@@ -291,9 +312,9 @@
 								}
 							],
 							"policy": {
-								"timeout": "0.12:00:00",
-								"retry": 0,
-								"retryIntervalInSeconds": 30,
+								"timeout": "0.00:10:00",
+								"retry": 2,
+								"retryIntervalInSeconds": 60,
 								"secureOutput": false,
 								"secureInput": false
 							},
@@ -324,6 +345,40 @@
 							}
 						}
 					]
+				}
+			},
+			{
+				"name": "Fail_azure_function_start",
+				"type": "Fail",
+				"dependsOn": [
+					{
+						"activity": "af_extract_crime",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"message": "@concat(     'Unable to start crime extraction for reporting month ',     pipeline().parameters.reporting_month,     '. Review af_extract_crime activity error details.' )",
+					"errorCode": "CRIME_FUNCTION_START_FAILED"
+				}
+			},
+			{
+				"name": "Fail_extraction_monitoring",
+				"type": "Fail",
+				"dependsOn": [
+					{
+						"activity": "Until_extraction_finished",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"message": "@concat(     'Extraction monitoring failed or timed out for ',     pipeline().parameters.reporting_month,     '. Last known ingestion status: ',     variables('ingestion_status'),     '. Review Until_extraction_finished.' )",
+					"errorCode": "CRIME_MONITORING_FAILED"
 				}
 			}
 		],
