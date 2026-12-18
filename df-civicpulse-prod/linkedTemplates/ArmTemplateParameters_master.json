@@ -1,0 +1,50 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "df-civicpulse-prod"
+		},
+		"ls_af_civicpulse_servicePrincipalKey": {
+			"value": ""
+		},
+		"ls_af_civicpulse_functionKey": {
+			"value": ""
+		},
+		"ls_af_civicpulse_properties_typeProperties_functionAppUrl": {
+			"value": "https://func-civicpulse-g8febrepftd6b5a5.uksouth-01.azurewebsites.net"
+		},
+		"ls_af_civicpulse_properties_typeProperties_servicePrincipalId": {
+			"value": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e"
+		},
+		"ls_af_civicpulse_properties_typeProperties_tenant": {
+			"value": "7f5676a4-175e-4063-b598-7d0129d0f621"
+		},
+		"ls_azureSQL_civicpulse_properties_typeProperties_server": {
+			"value": "civicpulsesql.database.windows.net"
+		},
+		"ls_azureSQL_civicpulse_properties_typeProperties_database": {
+			"value": "free-sql-db-0573850"
+		},
+		"ls_blobstorage_civicpulse_properties_typeProperties_serviceEndpoint": {
+			"value": "https://stcivicpulseproject.blob.core.windows.net/"
+		},
+		"AzurePostgreSql682_properties_privateLinkResourceId": {
+			"value": "/subscriptions/4a629adc-b9a0-4e17-ad9c-b987c25f0704/resourceGroups/rg-london-crime-data/providers/Microsoft.DBforPostgreSQL/flexibleServers/goldlondon"
+		},
+		"AzurePostgreSql682_properties_groupId": {
+			"value": "postgresqlServer"
+		},
+		"AzurePostgreSql682_properties_fqdns": {
+			"value": [
+				"goldlondon.postgres.database.azure.com"
+			]
+		},
+		"containerUri": {
+			"value": ""
+		},
+		"containerSasToken": {
+			"value": ""
+		}
+	}
+}

@@ -1,0 +1,1333 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "df-civicpulse-prod"
+		},
+		"ls_af_civicpulse_servicePrincipalKey": {
+			"type": "secureString",
+			"metadata": "Secure string for 'servicePrincipalKey' of 'ls_af_civicpulse'"
+		},
+		"ls_af_civicpulse_functionKey": {
+			"type": "secureString",
+			"metadata": "Secure string for 'functionKey' of 'ls_af_civicpulse'"
+		},
+		"ls_af_civicpulse_properties_typeProperties_functionAppUrl": {
+			"type": "string",
+			"defaultValue": "https://func-civicpulse-g8febrepftd6b5a5.uksouth-01.azurewebsites.net"
+		},
+		"ls_af_civicpulse_properties_typeProperties_servicePrincipalId": {
+			"type": "string",
+			"defaultValue": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e"
+		},
+		"ls_af_civicpulse_properties_typeProperties_tenant": {
+			"type": "string",
+			"defaultValue": "7f5676a4-175e-4063-b598-7d0129d0f621"
+		},
+		"ls_azureSQL_civicpulse_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": "civicpulsesql.database.windows.net"
+		},
+		"ls_azureSQL_civicpulse_properties_typeProperties_database": {
+			"type": "string",
+			"defaultValue": "free-sql-db-0573850"
+		},
+		"ls_blobstorage_civicpulse_properties_typeProperties_serviceEndpoint": {
+			"type": "string",
+			"defaultValue": "https://stcivicpulseproject.blob.core.windows.net/"
+		},
+		"AzurePostgreSql682_properties_privateLinkResourceId": {
+			"type": "string",
+			"defaultValue": "/subscriptions/4a629adc-b9a0-4e17-ad9c-b987c25f0704/resourceGroups/rg-london-crime-data/providers/Microsoft.DBforPostgreSQL/flexibleServers/goldlondon"
+		},
+		"AzurePostgreSql682_properties_groupId": {
+			"type": "string",
+			"defaultValue": "postgresqlServer"
+		},
+		"AzurePostgreSql682_properties_fqdns": {
+			"type": "array",
+			"defaultValue": [
+				"goldlondon.postgres.database.azure.com"
+			]
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_af_civicpulse')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureFunction",
+				"typeProperties": {
+					"functionAppUrl": "[parameters('ls_af_civicpulse_properties_typeProperties_functionAppUrl')]",
+					"authentication": "Service principal",
+					"servicePrincipalId": "[parameters('ls_af_civicpulse_properties_typeProperties_servicePrincipalId')]",
+					"servicePrincipalKey": {
+						"type": "SecureString",
+						"value": "[parameters('ls_af_civicpulse_servicePrincipalKey')]"
+					},
+					"tenant": "[parameters('ls_af_civicpulse_properties_typeProperties_tenant')]",
+					"resourceId": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e",
+					"functionKey": {
+						"type": "SecureString",
+						"value": "[parameters('ls_af_civicpulse_functionKey')]"
+					}
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_azureSQL_civicpulse')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureSqlDatabase",
+				"typeProperties": {
+					"server": "[parameters('ls_azureSQL_civicpulse_properties_typeProperties_server')]",
+					"database": "[parameters('ls_azureSQL_civicpulse_properties_typeProperties_database')]",
+					"encrypt": "mandatory",
+					"trustServerCertificate": false,
+					"authenticationType": "SystemAssignedManagedIdentity"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_blobstorage_civicpulse')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobStorage",
+				"typeProperties": {
+					"serviceEndpoint": "[parameters('ls_blobstorage_civicpulse_properties_typeProperties_serviceEndpoint')]",
+					"accountKind": "StorageV2"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/default')]",
+			"type": "Microsoft.DataFactory/factories/managedVirtualNetworks",
+			"apiVersion": "2018-06-01",
+			"properties": {},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_bronze_police_crime_json')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_blobstorage_civicpulse",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "Json",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"container": "bronze"
+					}
+				},
+				"schema": {}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_blobstorage_civicpulse')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_crime_ingestion_history')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_azureSQL_civicpulse",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "AzureSqlTable",
+				"schema": [
+					{
+						"name": "reporting_month",
+						"type": "date"
+					},
+					{
+						"name": "status",
+						"type": "varchar"
+					},
+					{
+						"name": "started_at",
+						"type": "datetime2",
+						"scale": 7
+					},
+					{
+						"name": "completed_at",
+						"type": "datetime2",
+						"scale": 7
+					}
+				],
+				"typeProperties": {
+					"schema": "dbo",
+					"table": "crime_ingestion_history"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_azureSQL_civicpulse')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_gold_monthly_crime')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_azureSQL_civicpulse",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "AzureSqlTable",
+				"schema": [
+					{
+						"name": "aggregation_key",
+						"type": "char"
+					},
+					{
+						"name": "reporting_month",
+						"type": "date"
+					},
+					{
+						"name": "crime_category",
+						"type": "varchar"
+					},
+					{
+						"name": "extraction_force_id",
+						"type": "varchar"
+					},
+					{
+						"name": "neighbourhood_id",
+						"type": "nvarchar"
+					},
+					{
+						"name": "region",
+						"type": "varchar"
+					},
+					{
+						"name": "street_id",
+						"type": "bigint",
+						"precision": 19
+					},
+					{
+						"name": "street_name",
+						"type": "nvarchar"
+					},
+					{
+						"name": "latitude",
+						"type": "float",
+						"precision": 15
+					},
+					{
+						"name": "longitude",
+						"type": "float",
+						"precision": 15
+					},
+					{
+						"name": "crime_count",
+						"type": "bigint",
+						"precision": 19
+					}
+				],
+				"typeProperties": {
+					"schema": "dbo",
+					"table": "fact_monthly_crime"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_azureSQL_civicpulse')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_silver_police_crime_parquet')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_blobstorage_civicpulse",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"folder_path": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Parquet",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobStorageLocation",
+						"folderPath": {
+							"value": "@dataset().folder_path",
+							"type": "Expression"
+						},
+						"container": "silver"
+					},
+					"compressionCodec": "snappy"
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_blobstorage_civicpulse')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/AzureIR-ManagedVNet')]",
+			"type": "Microsoft.DataFactory/factories/integrationRuntimes",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "Managed",
+				"typeProperties": {
+					"computeProperties": {
+						"location": "Norway East",
+						"dataFlowProperties": {
+							"computeType": "General",
+							"coreCount": 8,
+							"timeToLive": 10,
+							"cleanup": false,
+							"customProperties": []
+						},
+						"pipelineExternalComputeScaleProperties": {
+							"timeToLive": 60,
+							"numberOfPipelineNodes": 1,
+							"numberOfExternalNodes": 1
+						}
+					}
+				},
+				"managedVirtualNetwork": {
+					"type": "ManagedVirtualNetworkReference",
+					"referenceName": "default"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/managedVirtualNetworks/default')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/default/AzurePostgreSql682')]",
+			"type": "Microsoft.DataFactory/factories/managedVirtualNetworks/managedPrivateEndpoints",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"privateLinkResourceId": "[parameters('AzurePostgreSql682_properties_privateLinkResourceId')]",
+				"groupId": "[parameters('AzurePostgreSql682_properties_groupId')]",
+				"fqdns": "[parameters('AzurePostgreSql682_properties_fqdns')]"
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/managedVirtualNetworks/default')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_crime_bronze_to_silver')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_bronze_police_crime_json",
+								"type": "DatasetReference"
+							},
+							"name": "srcBronzeCrime"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "ds_silver_police_crime_parquet",
+								"type": "DatasetReference"
+							},
+							"name": "sinkSilverCrime"
+						}
+					],
+					"transformations": [
+						{
+							"name": "deriveCrimeAttributes"
+						},
+						{
+							"name": "deriveGeography"
+						},
+						{
+							"name": "derivedRegion"
+						},
+						{
+							"name": "selectSilverColumns"
+						},
+						{
+							"name": "validateCrimeRecords"
+						},
+						{
+							"name": "deriveCrimeKey"
+						},
+						{
+							"name": "deduplicateCrimeRecords"
+						},
+						{
+							"name": "filterUniqueCrimes"
+						},
+						{
+							"name": "outputSilverSchema"
+						}
+					],
+					"scriptLines": [
+						"parameters{",
+						"     reporting_year as string,",
+						"     reporting_month as string",
+						"}",
+						"source(output(",
+						"          id as long,",
+						"          persistent_id as string,",
+						"          category as string,",
+						"          month as string,",
+						"          location_type as string,",
+						"          location as (latitude as string, longitude as string, street as (id as long, name as string))",
+						"     ),",
+						"     allowSchemaDrift: false,",
+						"     validateSchema: true,",
+						"     ignoreNoFilesFound: false,",
+						"     rowUrlColumn: 'source_file',",
+						"     documentForm: 'arrayOfDocuments',",
+						"     wildcardPaths:[(concat('police-force/*/', $reporting_year, '/', $reporting_month, '/*.json'))]) ~> srcBronzeCrime",
+						"srcBronzeCrime derive(crime_id = id,",
+						"          crime_category = trim(category),",
+						"          reporting_month = toDate(concat(month, '-01'), 'yyyy-MM-dd'),",
+						"          latitude = toDouble(location.latitude),",
+						"          longitude = toDouble(location.longitude),",
+						"          street_id = location.street.id,",
+						"          street_name = trim(location.street.name)) ~> deriveCrimeAttributes",
+						"deriveCrimeAttributes derive(extraction_force_id = regexExtract(source_file, 'police-force/([^/]+)/', 1),",
+						"          neighbourhood_id = regexExtract(source_file, '/([^/]+)[.]json$', 1)) ~> deriveGeography",
+						"deriveGeography derive(region = case(\r",
+						"    in(['metropolitan', 'city-of-london'], extraction_force_id),\r",
+						"    'London',\r",
+						"\r",
+						"    in(['hampshire', 'kent', 'surrey', 'sussex',\r",
+						"        'thames-valley'], extraction_force_id),\r",
+						"    'South East',\r",
+						"\r",
+						"    in(['avon-and-somerset', 'devon-and-cornwall',\r",
+						"        'dorset', 'gloucestershire', 'wiltshire'], extraction_force_id),\r",
+						"    'South West',\r",
+						"\r",
+						"    in(['bedfordshire', 'cambridgeshire', 'essex',\r",
+						"        'hertfordshire', 'norfolk', 'suffolk'], extraction_force_id),\r",
+						"    'East of England',\r",
+						"\r",
+						"    in(['derbyshire', 'leicestershire', 'lincolnshire',\r",
+						"        'northamptonshire', 'nottinghamshire'], extraction_force_id),\r",
+						"    'East Midlands',\r",
+						"\r",
+						"    in(['staffordshire', 'warwickshire',\r",
+						"        'west-mercia', 'west-midlands'], extraction_force_id),\r",
+						"    'West Midlands',\r",
+						"\r",
+						"    in(['cheshire', 'cumbria', 'greater-manchester',\r",
+						"        'lancashire', 'merseyside'], extraction_force_id),\r",
+						"    'North West',\r",
+						"\r",
+						"    in(['cleveland', 'durham', 'northumbria'], extraction_force_id),\r",
+						"    'North East',\r",
+						"\r",
+						"    in(['humberside', 'north-yorkshire',\r",
+						"        'south-yorkshire', 'west-yorkshire'], extraction_force_id),\r",
+						"    'Yorkshire and the Humber',\r",
+						"\r",
+						"    'Unknown'\r",
+						")) ~> derivedRegion",
+						"derivedRegion select(mapColumn(",
+						"          persistent_id,",
+						"          location_type,",
+						"          crime_id,",
+						"          crime_category,",
+						"          reporting_month,",
+						"          latitude,",
+						"          longitude,",
+						"          street_id,",
+						"          street_name,",
+						"          extraction_force_id,",
+						"          neighbourhood_id,",
+						"          region",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> selectSilverColumns",
+						"selectSilverColumns assert(expectTrue(coalesce(crime_id > 0, false()) || length(trim(coalesce(persistent_id, ''))) > 0, false, 'valid_crime_identity', null, 'At lease one valid crime identifier'),",
+						"     expectTrue(length(trim(coalesce(crime_category, ''))) > 0, false, 'valid_crime_category', null, 'Crime category must not be empty'),",
+						"     expectTrue(coalesce(     reporting_month == toDate(         concat($reporting_year, '-', $reporting_month, '-01'),         'yyyy-MM-dd'     ),     false() ), false, 'valid_reporting_month', null, 'Record must belong to the requested reporting month'),",
+						"     expectTrue(length(trim(coalesce(extraction_force_id, ''))) > 0 &&\r",
+						"length(trim(coalesce(neighbourhood_id, ''))) > 0, false, 'valid_geography', null, 'Force and neighbourhood idenifiers must exist'),",
+						"     expectTrue(length(trim(coalesce(region, ''))) > 0 &&\r",
+						"coalesce(region, 'Unknown') != 'Unknown', false, 'valid_region', null, 'Force must map to recognised region'),",
+						"     expectTrue((isNull(latitude) ||     (latitude >= -90 && latitude <= 90)) && (isNull(longitude) ||     (longitude >= -180 && longitude <= 180)), false, 'valid_coordinates', null, 'Cordinates must be valid when available'),",
+						"     abort: true) ~> validateCrimeRecords",
+						"validateCrimeRecords derive(crime_key = iif(     length(trim(coalesce(persistent_id, ''))) > 0,     concat('PID_', trim(persistent_id)),     concat('ID_', toString(crime_id)) )) ~> deriveCrimeKey",
+						"deriveCrimeKey window(over(reporting_month,",
+						"          crime_key),",
+						"     asc(extraction_force_id, true),",
+						"     asc(neighbourhood_id, true),",
+						"     asc(crime_id, true),",
+						"     row_number = rowNumber()) ~> deduplicateCrimeRecords",
+						"deduplicateCrimeRecords filter(row_number == 1) ~> filterUniqueCrimes",
+						"filterUniqueCrimes select(mapColumn(",
+						"          persistent_id,",
+						"          location_type,",
+						"          crime_id,",
+						"          crime_category,",
+						"          reporting_month,",
+						"          latitude,",
+						"          longitude,",
+						"          street_id,",
+						"          street_name,",
+						"          extraction_force_id,",
+						"          neighbourhood_id,",
+						"          region",
+						"     ),",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> outputSilverSchema",
+						"outputSilverSchema sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     format: 'parquet',",
+						"     truncate: true,",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> sinkSilverCrime"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_bronze_police_crime_json')]",
+				"[concat(variables('factoryId'), '/datasets/ds_silver_police_crime_parquet')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/df_crime_silver_to_gold')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_silver_police_crime_parquet",
+								"type": "DatasetReference"
+							},
+							"name": "srcSilverCrime"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "ds_gold_monthly_crime",
+								"type": "DatasetReference"
+							},
+							"name": "sinkGoldCrime"
+						}
+					],
+					"transformations": [
+						{
+							"name": "aggregateMonthlyCrime"
+						},
+						{
+							"name": "deriveAggregationKey"
+						},
+						{
+							"name": "alterCrimeRows"
+						}
+					],
+					"scriptLines": [
+						"parameters{",
+						"     reporting_year as string,",
+						"     reporting_month as string",
+						"}",
+						"source(output(",
+						"          crime_id as long,",
+						"          persistent_id as string,",
+						"          crime_category as string,",
+						"          reporting_month as date,",
+						"          latitude as double,",
+						"          longitude as double,",
+						"          street_id as long,",
+						"          street_name as string,",
+						"          location_type as string,",
+						"          extraction_force_id as string,",
+						"          neighbourhood_id as string,",
+						"          region as string",
+						"     ),",
+						"     allowSchemaDrift: false,",
+						"     validateSchema: true,",
+						"     ignoreNoFilesFound: false,",
+						"     format: 'parquet') ~> srcSilverCrime",
+						"srcSilverCrime aggregate(groupBy(reporting_month,",
+						"          crime_category,",
+						"          extraction_force_id,",
+						"          neighbourhood_id,",
+						"          region,",
+						"          street_id,",
+						"          street_name,",
+						"          latitude,",
+						"          longitude),",
+						"     crime_count = count()) ~> aggregateMonthlyCrime",
+						"aggregateMonthlyCrime derive(aggregation_key = sha2(\r",
+						"    256,\r",
+						"    toString(reporting_month),\r",
+						"    crime_category,\r",
+						"    extraction_force_id,\r",
+						"    neighbourhood_id,\r",
+						"    region,\r",
+						"    coalesce(toString(street_id), 'NULL'),\r",
+						"    coalesce(street_name, 'NULL'),\r",
+						"    coalesce(toString(latitude), 'NULL'),\r",
+						"    coalesce(toString(longitude), 'NULL')\r",
+						")) ~> deriveAggregationKey",
+						"deriveAggregationKey alterRow(upsertIf(true())) ~> alterCrimeRows",
+						"alterCrimeRows sink(allowSchemaDrift: false,",
+						"     validateSchema: false,",
+						"     input(",
+						"          aggregation_key as string,",
+						"          reporting_month as date,",
+						"          crime_category as string,",
+						"          extraction_force_id as string,",
+						"          neighbourhood_id as string,",
+						"          region as string,",
+						"          street_id as long,",
+						"          street_name as string,",
+						"          latitude as double,",
+						"          longitude as double,",
+						"          crime_count as long",
+						"     ),",
+						"     deletable:false,",
+						"     insertable:false,",
+						"     updateable:false,",
+						"     upsertable:true,",
+						"     keys:['aggregation_key'],",
+						"     format: 'table',",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true,",
+						"     errorHandlingOption: 'stopOnFirstError') ~> sinkGoldCrime"
+					]
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_silver_police_crime_parquet')]",
+				"[concat(variables('factoryId'), '/datasets/ds_gold_monthly_crime')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_civicpulse_monthly_processing')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "af_extract_crime",
+						"type": "AzureFunctionActivity",
+						"state": "Active",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.00:10:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": true,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"functionName": "ingest-crime",
+							"body": {
+								"value": "@concat(\n    '{\"year\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),\n    '\",\"month\":\"',\n    formatDateTime(pipeline().parameters.reporting_month, 'MM'),\n    '\"}'\n)",
+								"type": "Expression"
+							},
+							"headers": {
+								"Content-Type": "application/json"
+							},
+							"method": "POST"
+						},
+						"linkedServiceName": {
+							"referenceName": "ls_af_civicpulse",
+							"type": "LinkedServiceReference"
+						}
+					},
+					{
+						"name": "Until_extraction_finished",
+						"type": "Until",
+						"dependsOn": [
+							{
+								"activity": "af_extract_crime",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"expression": {
+								"value": "@contains(\n    createArray(\n        'Completed',\n        'Failed',\n        'Terminated',\n        'Canceled',\n        'PollingFailed'\n    ),\n    variables('ingestion_status')\n)",
+								"type": "Expression"
+							},
+							"activities": [
+								{
+									"name": "Wait_before_status_check",
+									"type": "Wait",
+									"dependsOn": [],
+									"userProperties": [],
+									"typeProperties": {
+										"waitTimeInSeconds": 60
+									}
+								},
+								{
+									"name": "Web_check_ingestion_status",
+									"type": "WebActivity",
+									"dependsOn": [
+										{
+											"activity": "Wait_before_status_check",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.00:10:00",
+										"retry": 2,
+										"retryIntervalInSeconds": 60,
+										"secureOutput": true,
+										"secureInput": true
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"method": "GET",
+										"headers": {},
+										"url": {
+											"value": "@activity('af_extract_crime').output.statusQueryGetUri",
+											"type": "Expression"
+										}
+									}
+								},
+								{
+									"name": "Set_injestion_status",
+									"type": "SetVariable",
+									"dependsOn": [
+										{
+											"activity": "Web_check_ingestion_status",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"variableName": "ingestion_status",
+										"value": {
+											"value": "@activity('web_check_ingestion_status').output.runtimeStatus",
+											"type": "Expression"
+										}
+									}
+								},
+								{
+									"name": "Set_polling_failed",
+									"type": "SetVariable",
+									"dependsOn": [
+										{
+											"activity": "Web_check_ingestion_status",
+											"dependencyConditions": [
+												"Failed"
+											]
+										}
+									],
+									"policy": {
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"variableName": "ingestion_status",
+										"value": "PollingFailed"
+									}
+								}
+							],
+							"timeout": "0.06:00:00"
+						}
+					},
+					{
+						"name": "If Condition1",
+						"type": "IfCondition",
+						"dependsOn": [
+							{
+								"activity": "Until_extraction_finished",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"expression": {
+								"value": "@equals(variables('ingestion_status'), 'Completed')",
+								"type": "Expression"
+							},
+							"ifFalseActivities": [
+								{
+									"name": "Fail_crime_ingestion",
+									"type": "Fail",
+									"dependsOn": [],
+									"userProperties": [],
+									"typeProperties": {
+										"message": {
+											"value": "@concat(     'Crime extraction failed for reporting month ',     pipeline().parameters.reporting_month,     '. Durable Function status: ',     variables('ingestion_status') )",
+											"type": "Expression"
+										},
+										"errorCode": "CRIME_INGESTION_FAILED"
+									}
+								}
+							],
+							"ifTrueActivities": [
+								{
+									"name": "sql_mark_month_extracted",
+									"type": "Script",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 2,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"linkedServiceName": {
+										"referenceName": "ls_azureSQL_civicpulse",
+										"type": "LinkedServiceReference"
+									},
+									"typeProperties": {
+										"scripts": [
+											{
+												"parameters": [
+													{
+														"name": "reporting_month",
+														"type": "String",
+														"value": {
+															"value": "@pipeline().parameters.reporting_month",
+															"type": "Expression"
+														},
+														"direction": "Input"
+													}
+												],
+												"type": "NonQuery",
+												"text": "MERGE dbo.crime_ingestion_history WITH (HOLDLOCK) AS target\n\nUSING (\n    SELECT CAST(@reporting_month AS DATE) AS reporting_month\n) AS source\n\nON target.reporting_month = source.reporting_month\n\nWHEN MATCHED AND target.status <> 'completed' THEN\n    UPDATE SET\n        status = 'extracted',\n        completed_at = NULL\n\nWHEN NOT MATCHED THEN\n    INSERT (\n        reporting_month,\n        status,\n        started_at\n    )\n    VALUES (\n        source.reporting_month,\n        'extracted',\n        SYSUTCDATETIME()\n    );"
+											}
+										],
+										"scriptBlockExecutionTimeout": "02:00:00"
+									}
+								},
+								{
+									"name": "df_bronze_to_silver",
+									"type": "ExecuteDataFlow",
+									"dependsOn": [
+										{
+											"activity": "sql_mark_month_extracted",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.04:00:00",
+										"retry": 2,
+										"retryIntervalInSeconds": 60,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"dataflow": {
+											"referenceName": "df_crime_bronze_to_silver",
+											"type": "DataFlowReference",
+											"parameters": {
+												"reporting_year": {
+													"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'yyyy')}'",
+													"type": "Expression"
+												},
+												"reporting_month": {
+													"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'MM')}'",
+													"type": "Expression"
+												}
+											},
+											"datasetParameters": {
+												"srcBronzeCrime": {},
+												"sinkSilverCrime": {
+													"folder_path": {
+														"value": "@concat(\n    'crime/year=',\n    formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),\n    '/month=',\n    formatDateTime(pipeline().parameters.reporting_month, 'MM')\n)",
+														"type": "Expression"
+													}
+												}
+											}
+										},
+										"staging": {},
+										"compute": {
+											"coreCount": 8,
+											"computeType": "General"
+										},
+										"traceLevel": "Fine"
+									}
+								},
+								{
+									"name": "df_silver_to_gold",
+									"type": "ExecuteDataFlow",
+									"dependsOn": [
+										{
+											"activity": "df_bronze_to_silver",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.04:00:00",
+										"retry": 2,
+										"retryIntervalInSeconds": 60,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"dataflow": {
+											"referenceName": "df_crime_silver_to_gold",
+											"type": "DataFlowReference",
+											"parameters": {
+												"reporting_year": {
+													"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'yyyy')}'",
+													"type": "Expression"
+												},
+												"reporting_month": {
+													"value": "'@{formatDateTime(pipeline().parameters.reporting_month, 'MM')}'",
+													"type": "Expression"
+												}
+											},
+											"datasetParameters": {
+												"srcSilverCrime": {
+													"folder_path": "@concat(     'crime/year=',     formatDateTime(pipeline().parameters.reporting_month, 'yyyy'),     '/month=',     formatDateTime(pipeline().parameters.reporting_month, 'MM') )"
+												},
+												"sinkGoldCrime": {}
+											}
+										},
+										"staging": {},
+										"compute": {
+											"coreCount": 8,
+											"computeType": "General"
+										},
+										"traceLevel": "Fine"
+									}
+								},
+								{
+									"name": "sql_mark_month_completed",
+									"type": "Script",
+									"dependsOn": [
+										{
+											"activity": "df_silver_to_gold",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.00:10:00",
+										"retry": 2,
+										"retryIntervalInSeconds": 60,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"linkedServiceName": {
+										"referenceName": "ls_azureSQL_civicpulse",
+										"type": "LinkedServiceReference"
+									},
+									"typeProperties": {
+										"scripts": [
+											{
+												"parameters": [
+													{
+														"name": "reporting_month",
+														"type": "String",
+														"value": {
+															"value": "@pipeline().parameters.reporting_month",
+															"type": "Expression"
+														},
+														"direction": "Input"
+													}
+												],
+												"type": "NonQuery",
+												"text": "UPDATE dbo.crime_ingestion_history\nSET\n    status = 'completed',\n    completed_at = SYSUTCDATETIME()\nWHERE reporting_month = CAST(@reporting_month AS DATE)\n  AND status = 'extracted';\n\nIF @@ROWCOUNT = 0\n    THROW 50001, 'Expected extracted month was not found.', 1;"
+											}
+										],
+										"scriptBlockExecutionTimeout": "02:00:00"
+									}
+								}
+							]
+						}
+					},
+					{
+						"name": "Fail_azure_function_start",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "af_extract_crime",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": {
+								"value": "@concat(     'Unable to start crime extraction for reporting month ',     pipeline().parameters.reporting_month,     '. Review af_extract_crime activity error details.' )",
+								"type": "Expression"
+							},
+							"errorCode": "CRIME_FUNCTION_START_FAILED"
+						}
+					},
+					{
+						"name": "Fail_extraction_monitoring",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "Until_extraction_finished",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": {
+								"value": "@concat(     'Extraction monitoring failed or timed out for ',     pipeline().parameters.reporting_month,     '. Last known ingestion status: ',     variables('ingestion_status'),     '. Review Until_extraction_finished.' )",
+								"type": "Expression"
+							},
+							"errorCode": "CRIME_MONITORING_FAILED"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"reporting_month": {
+						"type": "string"
+					}
+				},
+				"variables": {
+					"ingestion_status": {
+						"type": "String",
+						"defaultValue": "pending"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_af_civicpulse')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_azureSQL_civicpulse')]",
+				"[concat(variables('factoryId'), '/dataflows/df_crime_bronze_to_silver')]",
+				"[concat(variables('factoryId'), '/dataflows/df_crime_silver_to_gold')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_civicpulse_monthly_incremantal_loading')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "Lookup_last_completed_month",
+						"type": "Lookup",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.5:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 60,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "AzureSqlSource",
+								"sqlReaderQuery": "SELECT\n    CONVERT(VARCHAR(10), MAX(reporting_month), 23)\n        AS last_completed_month,\n    CONVERT(VARCHAR(10), DATEADD(MONTH, 1, MAX(reporting_month)), 23)\n        AS next_month\nFROM dbo.crime_ingestion_history\nWHERE status = 'completed';",
+								"queryTimeout": "00:05:00",
+								"isolationLevel": "ReadCommitted",
+								"partitionOption": "None"
+							},
+							"dataset": {
+								"referenceName": "ds_crime_ingestion_history",
+								"type": "DatasetReference",
+								"parameters": {}
+							}
+						}
+					},
+					{
+						"name": "Web_latest_crime_month",
+						"type": "WebActivity",
+						"dependsOn": [
+							{
+								"activity": "Lookup_last_completed_month",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.5:00:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 60,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"method": "GET",
+							"headers": {},
+							"url": "https://data.police.uk/api/crime-last-updated"
+						}
+					},
+					{
+						"name": "Set variable_target_month",
+						"type": "SetVariable",
+						"dependsOn": [
+							{
+								"activity": "Web_latest_crime_month",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"variableName": "target_month",
+							"value": {
+								"value": "@coalesce(\n    activity('Lookup_last_completed_month').output.firstRow.next_month,\n    activity('web_latest_crime_month').output.date\n)",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "If_crime_month_available",
+						"type": "IfCondition",
+						"dependsOn": [
+							{
+								"activity": "Set variable_target_month",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"expression": {
+								"value": "@lessOrEquals(\n    ticks(variables('target_month')),\n    ticks(activity('web_latest_crime_month').output.date)\n)",
+								"type": "Expression"
+							},
+							"ifFalseActivities": [
+								{
+									"name": "Set_data_up_to_date",
+									"description": "Reports that all currently available reporting months have been processed.",
+									"type": "SetVariable",
+									"dependsOn": [],
+									"policy": {
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"variableName": "pipeline_status",
+										"value": {
+											"value": "@concat(\n    'Data is up to date. Last completed month: ',\n    activity('Lookup_last_completed_month').output.firstRow.last_completed_month,\n    '. Latest available month: ',\n    activity('Web_latest_crime_month').output.date,\n    '. No ingestion required.'\n)",
+											"type": "Expression"
+										}
+									}
+								}
+							],
+							"ifTrueActivities": [
+								{
+									"name": "execute_monthly_processing",
+									"type": "ExecutePipeline",
+									"dependsOn": [
+										{
+											"activity": "sql_mark_month_running",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"policy": {
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"pipeline": {
+											"referenceName": "pl_civicpulse_monthly_processing",
+											"type": "PipelineReference"
+										},
+										"waitOnCompletion": true,
+										"parameters": {
+											"reporting_month": {
+												"value": "@variables('target_month')",
+												"type": "Expression"
+											}
+										}
+									}
+								},
+								{
+									"name": "sql_mark_month_failed",
+									"type": "Script",
+									"dependsOn": [
+										{
+											"activity": "execute_monthly_processing",
+											"dependencyConditions": [
+												"Failed"
+											]
+										}
+									],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"linkedServiceName": {
+										"referenceName": "ls_azureSQL_civicpulse",
+										"type": "LinkedServiceReference"
+									},
+									"typeProperties": {
+										"scripts": [
+											{
+												"parameters": [
+													{
+														"name": "reporting_month",
+														"type": "String",
+														"value": {
+															"value": "@variables('target_month')",
+															"type": "Expression"
+														},
+														"direction": "Input"
+													}
+												],
+												"type": "NonQuery",
+												"text": {
+													"value": "MERGE dbo.crime_ingestion_history WITH (HOLDLOCK) AS target\n\nUSING (\n    SELECT CAST(@reporting_month AS DATE) AS reporting_month\n) AS source\n\nON target.reporting_month = source.reporting_month\n\nWHEN MATCHED AND target.status <> 'completed' THEN\n    UPDATE SET\n        status = 'failed',\n        completed_at = NULL\n\nWHEN NOT MATCHED THEN\n    INSERT (\n        reporting_month,\n        status,\n        started_at\n    )\n    VALUES (\n        source.reporting_month,\n        'failed',\n        SYSUTCDATETIME()\n    );",
+													"type": "Expression"
+												}
+											}
+										],
+										"scriptBlockExecutionTimeout": "02:00:00"
+									}
+								},
+								{
+									"name": "fail_monthly_processing",
+									"type": "Fail",
+									"dependsOn": [
+										{
+											"activity": "sql_mark_month_failed",
+											"dependencyConditions": [
+												"Completed"
+											]
+										}
+									],
+									"userProperties": [],
+									"typeProperties": {
+										"message": "CIVICPULSE_MONTHLY_FAILED",
+										"errorCode": {
+											"value": "@concat(\n    'Civic Pulse monthly processing failed for ',\n    variables('target_month'),\n    '. Review processing pipeline activity logs.'\n)",
+											"type": "Expression"
+										}
+									}
+								},
+								{
+									"name": "sql_mark_month_running",
+									"type": "Script",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.00:10:00",
+										"retry": 2,
+										"retryIntervalInSeconds": 60,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"linkedServiceName": {
+										"referenceName": "ls_azureSQL_civicpulse",
+										"type": "LinkedServiceReference"
+									},
+									"typeProperties": {
+										"scripts": [
+											{
+												"parameters": [
+													{
+														"name": "reporting_month",
+														"type": "String",
+														"value": {
+															"value": "@variables('target_month')",
+															"type": "Expression"
+														},
+														"direction": "Input"
+													}
+												],
+												"type": "NonQuery",
+												"text": "MERGE dbo.crime_ingestion_history WITH (HOLDLOCK) AS target\n\nUSING (\n    SELECT CAST(@reporting_month AS DATE) AS reporting_month\n) AS source\n\nON target.reporting_month = source.reporting_month\n\nWHEN MATCHED AND target.status <> 'completed' THEN\n    UPDATE SET\n        status = 'running',\n        started_at = SYSUTCDATETIME(),\n        completed_at = NULL\n\nWHEN NOT MATCHED THEN\n    INSERT (\n        reporting_month,\n        status,\n        started_at\n    )\n    VALUES (\n        source.reporting_month,\n        'running',\n        SYSUTCDATETIME()\n    );"
+											}
+										],
+										"scriptBlockExecutionTimeout": "02:00:00"
+									}
+								}
+							]
+						}
+					}
+				],
+				"concurrency": 1,
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"variables": {
+					"target_month": {
+						"type": "String"
+					},
+					"ingestion_status": {
+						"type": "String",
+						"defaultValue": "pending"
+					},
+					"pipeline_status": {
+						"type": "String"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_crime_ingestion_history')]",
+				"[concat(variables('factoryId'), '/pipelines/pl_civicpulse_monthly_processing')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_azureSQL_civicpulse')]"
+			]
+		}
+	]
+}
