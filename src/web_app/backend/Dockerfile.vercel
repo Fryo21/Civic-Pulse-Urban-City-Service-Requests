@@ -5,15 +5,20 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 
-# Install the native dependencies required by mssql-python.
+# Install native dependencies required by mssql-python
+# and Microsoft Entra authentication.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         libltdl7 \
         libkrb5-3 \
         libgssapi-krb5-2 \
         libstdc++6 \
+        libcurl4 \
         ca-certificates \
     && rm -rf /var/lib/apt/lists/*
+
+# Verify that the libcurl shared library can be loaded.
+RUN python -c "import ctypes; ctypes.CDLL('libcurl.so.4')"
 
 # Install Python dependencies.
 COPY requirements.txt .
