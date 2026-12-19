@@ -83,6 +83,10 @@
 								"url": {
 									"value": "@activity('af_extract_crime').output.statusQueryGetUri",
 									"type": "Expression"
+								},
+								"authentication": {
+									"type": "MSI",
+									"resource": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e"
 								}
 							}
 						},
@@ -360,7 +364,10 @@
 				],
 				"userProperties": [],
 				"typeProperties": {
-					"message": "@concat(     'Unable to start crime extraction for reporting month ',     pipeline().parameters.reporting_month,     '. Review af_extract_crime activity error details.' )",
+					"message": {
+						"value": "@concat(     'Unable to start crime extraction for reporting month ',     pipeline().parameters.reporting_month,     '. Review af_extract_crime activity error details.' )",
+						"type": "Expression"
+					},
 					"errorCode": "CRIME_FUNCTION_START_FAILED"
 				}
 			},
@@ -377,7 +384,10 @@
 				],
 				"userProperties": [],
 				"typeProperties": {
-					"message": "@concat(     'Extraction monitoring failed or timed out for ',     pipeline().parameters.reporting_month,     '. Last known ingestion status: ',     variables('ingestion_status'),     '. Review Until_extraction_finished.' )",
+					"message": {
+						"value": "@concat(     'Extraction monitoring failed or timed out for ',     pipeline().parameters.reporting_month,     '. Last known ingestion status: ',     variables('ingestion_status'),     '. Review Until_extraction_finished.' )",
+						"type": "Expression"
+					},
 					"errorCode": "CRIME_MONITORING_FAILED"
 				}
 			}
