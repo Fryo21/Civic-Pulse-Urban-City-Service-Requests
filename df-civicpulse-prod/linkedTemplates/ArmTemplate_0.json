@@ -716,6 +716,10 @@
 										"url": {
 											"value": "@activity('af_extract_crime').output.statusQueryGetUri",
 											"type": "Expression"
+										},
+										"authentication": {
+											"type": "MSI",
+											"resource": "fc97e5d7-9e17-40ee-9fd6-e3789bc7993e"
 										}
 									}
 								},
