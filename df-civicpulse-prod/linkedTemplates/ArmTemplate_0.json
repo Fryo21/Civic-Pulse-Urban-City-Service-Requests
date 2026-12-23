@@ -713,6 +713,7 @@
 									"typeProperties": {
 										"method": "GET",
 										"headers": {},
+										"turnOffAsync": true,
 										"url": {
 											"value": "@activity('af_extract_crime').output.statusQueryGetUri",
 											"type": "Expression"
