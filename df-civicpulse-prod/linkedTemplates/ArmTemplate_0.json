@@ -1053,6 +1053,162 @@
 			]
 		},
 		{
+			"name": "[concat(parameters('factoryName'), '/Backfill_civicpulse_months')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "execute_monthly_processing_copy1",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "sql_mark_month_running_copy1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl_civicpulse_monthly_processing",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"reporting_month": {
+									"value": "@pipeline().parameters.reporting_month",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					{
+						"name": "sql_mark_month_failed_copy1",
+						"type": "Script",
+						"dependsOn": [
+							{
+								"activity": "execute_monthly_processing_copy1",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"linkedServiceName": {
+							"referenceName": "ls_azureSQL_civicpulse",
+							"type": "LinkedServiceReference"
+						},
+						"typeProperties": {
+							"scripts": [
+								{
+									"parameters": [
+										{
+											"name": "reporting_month",
+											"type": "String",
+											"value": {
+												"value": "@pipeline().parameters.reporting_month",
+												"type": "Expression"
+											},
+											"direction": "Input"
+										}
+									],
+									"type": "NonQuery",
+									"text": {
+										"value": "MERGE dbo.crime_ingestion_history WITH (HOLDLOCK) AS target\n\nUSING (\n    SELECT CAST(@reporting_month AS DATE) AS reporting_month\n) AS source\n\nON target.reporting_month = source.reporting_month\n\nWHEN MATCHED AND target.status <> 'completed' THEN\n    UPDATE SET\n        status = 'failed',\n        completed_at = NULL\n\nWHEN NOT MATCHED THEN\n    INSERT (\n        reporting_month,\n        status,\n        started_at\n    )\n    VALUES (\n        source.reporting_month,\n        'failed',\n        SYSUTCDATETIME()\n    );",
+										"type": "Expression"
+									}
+								}
+							],
+							"scriptBlockExecutionTimeout": "02:00:00"
+						}
+					},
+					{
+						"name": "fail_monthly_processing_copy1",
+						"type": "Fail",
+						"dependsOn": [
+							{
+								"activity": "sql_mark_month_failed_copy1",
+								"dependencyConditions": [
+									"Completed"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"message": "CIVICPULSE_MONTHLY_FAILED",
+							"errorCode": {
+								"value": "@concat(\n    'Civic Pulse monthly processing failed for ',\n    pipeline().parameters.reporting_month,\n    '. Review processing pipeline activity logs.'\n)",
+								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "sql_mark_month_running_copy1",
+						"type": "Script",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.00:10:00",
+							"retry": 2,
+							"retryIntervalInSeconds": 60,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"linkedServiceName": {
+							"referenceName": "ls_azureSQL_civicpulse",
+							"type": "LinkedServiceReference"
+						},
+						"typeProperties": {
+							"scripts": [
+								{
+									"parameters": [
+										{
+											"name": "reporting_month",
+											"type": "String",
+											"value": {
+												"value": "@pipeline().parameters.reporting_month",
+												"type": "Expression"
+											},
+											"direction": "Input"
+										}
+									],
+									"type": "NonQuery",
+									"text": "MERGE dbo.crime_ingestion_history WITH (HOLDLOCK) AS target\n\nUSING (\n    SELECT CAST(@reporting_month AS DATE) AS reporting_month\n) AS source\n\nON target.reporting_month = source.reporting_month\n\nWHEN MATCHED AND target.status <> 'completed' THEN\n    UPDATE SET\n        status = 'running',\n        started_at = SYSUTCDATETIME(),\n        completed_at = NULL\n\nWHEN NOT MATCHED THEN\n    INSERT (\n        reporting_month,\n        status,\n        started_at\n    )\n    VALUES (\n        source.reporting_month,\n        'running',\n        SYSUTCDATETIME()\n    );"
+								}
+							],
+							"scriptBlockExecutionTimeout": "02:00:00"
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"reporting_month": {
+						"type": "string",
+						"defaultValue": "2025-01-01"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/pipelines/pl_civicpulse_monthly_processing')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_azureSQL_civicpulse')]"
+			]
+		},
+		{
 			"name": "[concat(parameters('factoryName'), '/pl_civicpulse_monthly_incremantal_loading')]",
 			"type": "Microsoft.DataFactory/factories/pipelines",
 			"apiVersion": "2018-06-01",
