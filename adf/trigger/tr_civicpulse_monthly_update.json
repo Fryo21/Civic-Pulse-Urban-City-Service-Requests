@@ -1,0 +1,30 @@
+{
+	"name": "tr_civicpulse_monthly_update",
+	"properties": {
+		"description": "Check for and process newly published monthly crime data",
+		"annotations": [],
+		"runtimeState": "Stopped",
+		"pipelines": [
+			{
+				"pipelineReference": {
+					"referenceName": "pl_civicpulse_monthly_incremantal_loading",
+					"type": "PipelineReference"
+				}
+			}
+		],
+		"type": "ScheduleTrigger",
+		"typeProperties": {
+			"recurrence": {
+				"frequency": "Month",
+				"interval": 1,
+				"startTime": "2026-12-23T09:34:00",
+				"timeZone": "GMT Standard Time",
+				"schedule": {
+					"monthDays": [
+						-1
+					]
+				}
+			}
+		}
+	}
+}
